@@ -148,22 +148,27 @@ body.is-light .topbar { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
 }
 .board-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 
-/* Table */
-.table-wrap { overflow-x: auto; width: 100%; }
-table.todo-table { border-collapse: collapse; table-layout: fixed; margin: 0; }
+/* Table (상단·좌측 동시 틀 고정) */
+.table-wrap { overflow: auto; width: 100%; max-height: 72vh; }
+table.todo-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; margin: 0; }
 table.todo-table.mode-stretch { width: 100%; }
-table.todo-table th:first-child, table.todo-table td:first-child { border-left: none; }
-table.todo-table thead tr:first-child th { border-top: none; }
 table.todo-table th, table.todo-table td {
-  border: 1px solid var(--border-color); padding: var(--cell-py) var(--cell-px);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  padding: var(--cell-py) var(--cell-px);
   text-align: center; vertical-align: middle; position: relative;
 }
-table.todo-table thead th { background: var(--bg-elevated); font-weight: 700; user-select: none; }
+table.todo-table thead th {
+  background: var(--bg-elevated); font-weight: 700; user-select: none;
+  position: sticky; top: 0; z-index: 8;
+}
 table.todo-table tbody th.row-header {
   background: var(--bg-elevated); text-align: left; font-weight: 600;
   position: sticky; left: 0; z-index: 5; user-select: none;
 }
-table.todo-table thead th.corner-cell { position: sticky; left: 0; z-index: 10; }
+table.todo-table thead th.corner-cell {
+  position: sticky; left: 0; top: 0; z-index: 15;
+}
 table.todo-table th[draggable="true"] { cursor: grab; }
 table.todo-table th[draggable="true"]:active { cursor: grabbing; }
 
