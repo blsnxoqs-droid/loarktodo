@@ -7,10 +7,14 @@
     return parseFloat(String(str || '0').replace(/,/g, '')) || 0;
   }
 
-  async function fetchSiblings(charName) {
+  function getAuthHeader() {
     const rawKey = (App.state.apiKey || '').trim();
     if (!rawKey) throw new Error('로스트아크 API 키를 먼저 입력하고 저장해 주세요.');
-    const auth = /^bearer\s+/i.test(rawKey) ? rawKey : `bearer ${rawKey}`;
+    return /^bearer\s+/i.test(rawKey) ? rawKey : `bearer ${rawKey}`;
+  }
+
+  async function fetchSiblings(charName) {
+    const auth = getAuthHeader();
     const url = `https://developer-lostark.game.onstove.com/characters/${encodeURIComponent(charName.trim())}/siblings`;
     const res = await fetch(url, {
       method: 'GET',
@@ -22,6 +26,38 @@
     const data = await res.json();
     if (!Array.isArray(data) || !data.length) throw new Error('해당 캐릭터를 찾을 수 없습니다.');
     return data;
+  }
+
+  async function fetchProfile(charName) {
+    try {
+      const auth = getAuthHeader();
+      const url = `https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(charName.trim())}/profiles`;
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { accept: 'application/json', authorization: auth }
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  // 여러 캐릭터의 전투력(CombatPower)을 배치(5명씩)로 조회
+  async function fillCombatPowerBatch(charList) {
+    const batchSize = 5;
+    for (let i = 0; i < charList.length; i += batchSize) {
+      const chunk = charList.slice(i, i + batchSize);
+      await Promise.all(chunk.map(async (ch) => {
+        const prof = await fetchProfile(ch.name);
+        if (!prof) return;
+        if (prof.CombatPower !== undefined && prof.CombatPower !== null && prof.CombatPower !== '') {
+          ch.combatPower = String(prof.CombatPower);
+        }
+        if (prof.ItemAvgLevel) ch.itemLevel = prof.ItemAvgLevel;
+        if (prof.CharacterClassName) ch.className = prof.CharacterClassName;
+      }));
+    }
   }
 
   App.syncAllLevels = async () => {
@@ -41,21 +77,33 @@
         const siblings = await fetchSiblings(ch.name);
         siblings.forEach(s => { checked.add(s.CharacterName); apiMap.set(s.CharacterName, s); });
       }
+
       let updated = 0;
+      const toFetchProfile = [];
       App.state.characters.forEach(ch => {
         const info = apiMap.get(ch.name);
         if (info) {
           ch.className = info.CharacterClassName || ch.className;
           ch.itemLevel = info.ItemAvgLevel || info.ItemMaxLevel || ch.itemLevel;
           ch.server = info.ServerName || ch.server;
+          if (info.CombatPower !== undefined && info.CombatPower !== null) {
+            ch.combatPower = String(info.CombatPower);
+          } else {
+            toFetchProfile.push(ch);
+          }
           updated++;
         }
       });
+
+      if (toFetchProfile.length) {
+        await fillCombatPowerBatch(toFetchProfile);
+      }
+
       App.save();
       App.renderBoards();
-      App.toast(`총 ${updated}명의 직업 및 아이템 레벨을 최신화했습니다.`);
+      App.toast(`총 ${updated}명의 직업 · 아이템 레벨 · 전투력을 최신화했습니다.`);
     } catch (err) {
-      App.toast(err.message || '레벨 동기화 중 오류가 발생했습니다.', true);
+      App.toast(err.message || '동기화 중 오류가 발생했습니다.', true);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '↻ 레벨 동기화'; }
     }
@@ -75,7 +123,9 @@
             ${App.renderClassIcon(ch.className)}
             <div>
               <div style="font-weight:700;">${ch.isGold ? '<span class="gold-star">★</span> ' : ''}${App.esc(ch.name)}</div>
-              <div style="font-size:0.82em;color:var(--text-muted);">${App.esc(ch.server || '-')} · ${App.esc(ch.className)} · Lv.${App.esc(ch.itemLevel || '0')}</div>
+              <div style="font-size:0.82em;color:var(--text-muted);">
+                ${App.esc(ch.server || '-')} · ${App.esc(ch.className)} · Lv.${App.esc(ch.itemLevel || '0')}${ch.combatPower ? ` · ⚔ ${App.esc(ch.combatPower)}` : ''}
+              </div>
             </div>
           </div>
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
@@ -103,11 +153,11 @@
       </div>
 
       <div class="field" style="padding:10px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-elevated);">
-        <label>원정대 캐릭터 불러오기 & 동기화 (Open API)</label>
+        <label>원정대 캐릭터 불러오기 & 동기화 (Open API · 전투력 포함)</label>
         <div class="field-row">
           <div class="field" style="flex:2;"><input class="input" id="rm_search" placeholder="대표 캐릭터명 입력" /></div>
           <button type="button" class="btn btn-primary" id="rm_fetch">원정대 불러오기</button>
-          <button type="button" class="btn" id="rm_sync">↻ 레벨 동기화</button>
+          <button type="button" class="btn" id="rm_sync">↻ 레벨·전투력 동기화</button>
         </div>
         <div id="rm_res" style="margin-top:8px;"></div>
       </div>
@@ -117,10 +167,11 @@
         <div class="field-row">
           <div class="field"><input class="input" id="rm_add_name" placeholder="캐릭터명" /></div>
           <div class="field">
-            <input class="input" id="rm_add_cls" list="rm_cls_list" placeholder="직업명 (직접 입력 가능)" />
+            <input class="input" id="rm_add_cls" list="rm_cls_list" placeholder="직업명" />
             <datalist id="rm_cls_list">${classOptions}</datalist>
           </div>
-          <div class="field" style="max-width:120px;"><input class="input" id="rm_add_lvl" placeholder="예: 1,660.00" /></div>
+          <div class="field" style="max-width:110px;"><input class="input" id="rm_add_lvl" placeholder="1,660.00" /></div>
+          <div class="field" style="max-width:110px;"><input class="input" id="rm_add_cp" placeholder="전투력 (선택)" /></div>
           <button type="button" class="btn btn-primary" id="rm_add_btn">+ 추가</button>
         </div>
       </div>
@@ -197,10 +248,17 @@
                 `).join('')}
               </div>
             `;
-            resEl.querySelector('#rm_import_sel').addEventListener('click', () => {
+
+            resEl.querySelector('#rm_import_sel').addEventListener('click', async (e) => {
+              const btn = e.target;
+              btn.disabled = true;
+              btn.textContent = '전투력 조회 중...';
+
               const autoGold = resEl.querySelector('#rm_auto_gold').checked;
               const idxs = [...resEl.querySelectorAll('.rm-imp:checked')].map(el => parseInt(el.dataset.i, 10));
               let added = 0, updated = 0;
+              const importedChars = [];
+
               idxs.forEach((i, ord) => {
                 const src = list[i];
                 const ex = App.state.characters.find(x => x.name === src.CharacterName);
@@ -208,19 +266,24 @@
                   ex.className = src.CharacterClassName;
                   ex.itemLevel = src.ItemAvgLevel;
                   ex.server = src.ServerName;
+                  importedChars.push(ex);
                   updated++;
                 } else {
-                  App.state.characters.push({
+                  const created = {
                     id: App.uid('ch'), name: src.CharacterName, className: src.CharacterClassName,
-                    itemLevel: src.ItemAvgLevel, server: src.ServerName,
+                    itemLevel: src.ItemAvgLevel, combatPower: '', server: src.ServerName,
                     isGold: autoGold && ord < 6, hidden: false
-                  });
+                  };
+                  App.state.characters.push(created);
+                  importedChars.push(created);
                   added++;
                 }
               });
+
+              await fillCombatPowerBatch(importedChars);
               refresh();
               resEl.innerHTML = '';
-              App.toast(`추가 ${added}명, 정보 갱신 ${updated}명 완료!`);
+              App.toast(`추가 ${added}명, 정보 갱신 ${updated}명 (전투력 반영 완료)!`);
             });
           } catch (err) {
             resEl.innerHTML = `<div style="color:var(--danger);">${App.esc(err.message)}</div>`;
@@ -234,9 +297,11 @@
             id: App.uid('ch'), name,
             className: body.querySelector('#rm_add_cls').value.trim() || '모험가',
             itemLevel: body.querySelector('#rm_add_lvl').value.trim() || '1,640.00',
+            combatPower: body.querySelector('#rm_add_cp').value.trim(),
             server: '', isGold: App.state.characters.filter(c => c.isGold).length < 6, hidden: false
           });
           body.querySelector('#rm_add_name').value = '';
+          body.querySelector('#rm_add_cp').value = '';
           refresh();
         });
 
@@ -269,9 +334,11 @@
             const n = prompt('캐릭터명:', ch.name); if (n === null) return;
             const c = prompt('직업명:', ch.className); if (c === null) return;
             const l = prompt('아이템 레벨:', ch.itemLevel); if (l === null) return;
+            const cp = prompt('전투력:', ch.combatPower || ''); if (cp === null) return;
             ch.name = n.trim() || ch.name;
             ch.className = c.trim() || ch.className;
             ch.itemLevel = l.trim();
+            ch.combatPower = cp.trim();
             refresh();
           }
         });

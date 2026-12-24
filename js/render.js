@@ -31,22 +31,35 @@
 
   App.renderClassIcon = (className) => {
     const icon = App.state.classIcons[className];
-    if (!icon) return `<span class="class-icon-box">${App.makeBadgeSvg(App.esc((className || '?').slice(0, 1)), '#64748b')}</span>`;
+    const titleAttr = className ? `title="${App.esc(className)}"` : '';
+    if (!icon) {
+      return `<span class="class-icon-box" ${titleAttr}>${App.makeBadgeSvg(App.esc((className || '?').slice(0, 1)), '#64748b')}</span>`;
+    }
     const cls = icon.colorMode === 'mono' ? 'icon-mono'
       : icon.colorMode === 'invert-dark' ? 'icon-invert-dark'
       : icon.colorMode === 'invert-light' ? 'icon-invert-light' : '';
-    const inner = icon.type === 'svg' ? icon.value : `<img src="${App.esc(icon.value)}" alt="${App.esc(className)}" loading="lazy" />`;
-    return `<span class="class-icon-box ${cls}">${inner}</span>`;
+    const inner = icon.type === 'svg'
+      ? icon.value
+      : `<img src="${App.esc(icon.value)}" alt="${App.esc(className)}" loading="lazy" />`;
+    return `<span class="class-icon-box ${cls}" ${titleAttr}>${inner}</span>`;
   };
 
-  function renderCharBadge(char, vertical = false) {
+  function renderCharBadge(char, centered = false) {
     const star = char.isGold ? `<span class="gold-star" title="골드 획득 캐릭터">★</span>` : '';
     const lvl = char.itemLevel ? `Lv.${App.esc(char.itemLevel)}` : '';
-    const cls = App.esc(char.className || '');
-    if (vertical) {
-      return `<div class="char-col-cell">${App.renderClassIcon(char.className)}<div class="char-name-row">${star}<span>${App.esc(char.name)}</span></div><div class="char-sub">${cls} ${lvl}</div></div>`;
-    }
-    return `<div class="char-cell">${App.renderClassIcon(char.className)}<div class="char-info"><div class="char-name-row">${star}<span>${App.esc(char.name)}</span></div><div class="char-sub">${cls}${lvl ? ' · ' + lvl : ''}</div></div></div>`;
+    const cp = char.combatPower ? `<span class="combat-power" title="전투력">⚔ ${App.esc(char.combatPower)}</span>` : '';
+    const subParts = [lvl, cp].filter(Boolean).join(' · ');
+
+    return `
+      <div class="char-badge ${centered ? 'is-center' : ''}">
+        <div class="char-top-row">
+          ${App.renderClassIcon(char.className)}
+          ${star}
+          <span class="char-name">${App.esc(char.name)}</span>
+        </div>
+        ${subParts ? `<div class="char-sub">${subParts}</div>` : ''}
+      </div>
+    `;
   }
 
   function renderCellInner(boardId, rowObj, colObj, cell) {
@@ -120,8 +133,7 @@
           return `<tr><th class="row-header" style="${bg}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}">${rh}</th>${tds}</tr>`;
         }).join('');
 
-        const corner = board.type === 'roster' ? (board.orientation === 'char-col' ? '숙제 \\ 캐릭터' : '캐릭터 \\ 숙제') : '항목';
-        bodyHtml = `<div class="table-wrap"><table class="todo-table"><thead><tr><th class="corner-cell">${corner}</th>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+        bodyHtml = `<div class="table-wrap"><table class="todo-table"><thead><tr><th class="corner-cell"></th>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
       }
     }
 
