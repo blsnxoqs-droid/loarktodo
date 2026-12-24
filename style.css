@@ -160,20 +160,20 @@ body.is-light .icon-invert-light img { filter: invert(1); }
 .char-sub { font-size: 0.8em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 /* Cells */
-td.todo-cell { min-width: 68px; transition: background 0.12s; }
+td.todo-cell { min-width: 44px; transition: background 0.12s; }
 td.todo-cell:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 
-.cb-group { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+.cb-group { display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: wrap; }
 .cb-btn {
-  width: 22px; height: 22px; padding: 0; border-radius: 5px;
-  border: 2px solid var(--border-color); background: transparent;
+  width: 15px; height: 15px; padding: 0; border-radius: 3px;
+  border: 1.5px solid var(--border-color); background: transparent;
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; color: transparent; transition: transform 0.08s, border-color 0.15s, background 0.15s;
 }
-.cb-btn:hover { border-color: var(--accent); transform: scale(1.06); }
+.cb-btn:hover { border-color: var(--accent); transform: scale(1.15); }
 .cb-btn.state-done { background: var(--check-done); border-color: var(--check-done); color: #fff; }
 .cb-btn.state-mid { background: rgba(245, 158, 11, 0.15); border-color: var(--check-mid); color: var(--check-mid); }
-.cb-btn svg { width: 14px; height: 14px; pointer-events: none; }
+.cb-btn svg { width: 9px; height: 9px; pointer-events: none; }
 
 .counter-wrap {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
