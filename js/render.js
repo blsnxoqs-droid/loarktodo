@@ -44,11 +44,10 @@
     return `<span class="class-icon-box ${cls}" ${titleAttr}>${inner}</span>`;
   };
 
-  function renderCharBadge(char, centered = false) {
+function renderCharBadge(char, centered = false) {
     const star = char.isGold ? `<span class="gold-star" title="골드 획득 캐릭터">★</span>` : '';
-    const lvl = char.itemLevel ? `Lv.${App.esc(char.itemLevel)}` : '';
-    const cp = char.combatPower ? `<span class="combat-power" title="전투력">⚔ ${App.esc(char.combatPower)}</span>` : '';
-    const subParts = [lvl, cp].filter(Boolean).join(' · ');
+    const lvlHtml = char.itemLevel ? `<div class="char-sub">Lv.${App.esc(char.itemLevel)}</div>` : '';
+    const cpHtml = char.combatPower ? `<div class="char-sub combat-power" title="전투력">⚔ ${App.esc(char.combatPower)}</div>` : '';
 
     return `
       <div class="char-badge ${centered ? 'is-center' : ''}">
@@ -57,7 +56,8 @@
           ${star}
           <span class="char-name">${App.esc(char.name)}</span>
         </div>
-        ${subParts ? `<div class="char-sub">${subParts}</div>` : ''}
+        ${lvlHtml}
+        ${cpHtml}
       </div>
     `;
   }
