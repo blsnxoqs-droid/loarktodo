@@ -434,4 +434,15 @@ td.todo-cell.has-cell-color .seg-block-fill { background: var(--cell-accent); }
   padding: 10px 14px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.25); font-weight: 600;
 }
 .toast.error { border-color: var(--danger); }
-.footer-help { text-align: center; font-size: 0.82em; color: var(--text-muted); padding: 12px 16px 28px; }
+.footer-help {
+  width: fit-content; max-width: 100%; margin: 0 auto;
+  padding: 12px 16px 28px; text-align: left;
+  font-size: 0.82em; color: var(--text-muted);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.help-line { line-height: 1.5; }
+.help-cat {
+  display: inline-block; width: 70px; margin-right: 6px;
+  font-weight: 700; color: var(--text-main); opacity: 0.72;
+}
+.footer-help b { color: var(--text-main); font-weight: 600; }
