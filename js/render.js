@@ -212,7 +212,8 @@
     }
 
     const boardCycle = App.getCycleById(board.cycleId || 'none');
-    const borderTop = board.color ? `border-top:3px solid ${App.esc(board.color)};` : '';
+    const borderTop = board.color ? `border-top:2.5px solid ${App.esc(board.color)};` : '';
+    const titleStyle = board.color ? `color:${App.esc(board.color)};` : '';
     const goldData = board.showGoldSummary ? App.calcBoardGold(board) : null;
     const showCharGoldCol = board.type === 'roster' && board.orientation === 'char-row' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
     const showCharGoldRow = board.type === 'roster' && board.orientation === 'char-col' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
@@ -224,41 +225,44 @@
       } else {
         const ths = cols.map(col => {
           const cyc = col.cycleId ? App.getCycleById(col.cycleId) : null;
-          const bg = col.color ? `background:${App.hexToRgba(col.color, 0.22)};` : '';
+          const accentCls = col.color ? 'has-col-accent' : '';
+          const accentStyle = col.color ? `--col-accent:${App.esc(col.color)};` : '';
           const dim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
           const inner = col.isChar
             ? renderCharBadge(col.char, true)
             : `<div class="col-header-inner">
                 <div class="col-header-top">
-                  <span>${App.esc(col.label)}</span>
+                  <span class="col-label-text">${App.esc(col.label)}</span>
                   <button class="header-gear" data-action="open-col-modal" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="열 설정">⚙</button>
                 </div>
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th class="${dim}" style="${bg}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}">${inner}</th>`;
+          return `<th class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}">${inner}</th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
 
         const trs = rows.map(row => {
           const cyc = row.cycleId ? App.getCycleById(row.cycleId) : null;
-          const bg = row.color ? `background:${App.hexToRgba(row.color, 0.22)};` : '';
+          const accentCls = row.color ? 'has-row-accent' : '';
+          const accentStyle = row.color ? `--row-accent:${App.esc(row.color)};` : '';
           const rowDim = st.dimCompleted && row.isChar && doneCharIds.has(row.id) ? 'char-dimmed' : '';
           const rh = row.isChar
             ? `<div class="header-inner">${renderCharBadge(row.char, false)}<button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`
-            : `<div class="header-inner"><div><div>${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
+            : `<div class="header-inner"><div><div class="row-label-text">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
 
           const tds = cols.map(col => {
             const cell = App.getResolvedCell(board, row, col);
-            const effColor = App.getEffectiveColor(board, row, col, cell);
-            const cbg = effColor ? `background:${App.hexToRgba(effColor, 0.16)};` : '';
+            const effCellColor = App.getEffectiveCellColor(board, row, col, cell);
+            const cellColorCls = effCellColor ? 'has-cell-color' : '';
+            const cellColorStyle = effCellColor ? `--cell-accent:${App.esc(effCellColor)};` : '';
             const colDim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
-            return `<td class="todo-cell ${colDim}" style="${cbg}" data-ctx="cell" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
+            return `<td class="todo-cell ${cellColorCls} ${colDim}" style="${cellColorStyle}" data-ctx="cell" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}"><th class="row-header" style="${bg}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}">${rh}</th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}"><th class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}">${rh}</th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow
@@ -280,7 +284,7 @@
         <div class="board-header" data-ctx="board" data-board-id="${App.esc(board.id)}">
           <div class="board-header-left">
             <span class="drag-handle" title="드래그하여 표 순서 변경">⋮⋮</span>
-            <h2 class="board-title">${App.esc(board.title)}</h2>
+            <h2 class="board-title" style="${titleStyle}">${App.esc(board.title)}</h2>
             <span class="board-meta-tag">${board.type === 'roster' ? '원정대 연동' : '자유 표'}</span>
             ${boardCycle ? `<span class="board-meta-tag">기본: ${App.esc(boardCycle.name)}</span>` : ''}
             ${boardGoldTag}
@@ -366,8 +370,10 @@
     const td = document.querySelector(`td.todo-cell[data-board-id="${CSS.escape(boardId)}"][data-row-id="${CSS.escape(rowId)}"][data-col-id="${CSS.escape(colId)}"]`);
     if (!td) return;
     const cell = App.getResolvedCell(board, r, c);
-    const effColor = App.getEffectiveColor(board, r, c, cell);
-    td.style.background = effColor ? App.hexToRgba(effColor, 0.16) : '';
+    const effCellColor = App.getEffectiveCellColor(board, r, c, cell);
+    td.classList.toggle('has-cell-color', !!effCellColor);
+    if (effCellColor) td.style.setProperty('--cell-accent', effCellColor);
+    else td.style.removeProperty('--cell-accent');
     td.innerHTML = renderCellInner(boardId, r, c, cell);
   };
 

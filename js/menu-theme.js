@@ -19,7 +19,8 @@
 
   App.openThemeModal = () => {
     const th = App.state.theme;
-    const presetsHtml = Object.entries(App.THEME_PRESETS).map(([key, p]) => `
+
+    const renderPresetCards = (entries) => entries.map(([key, p]) => `
       <button type="button" class="preset-card ${th.preset === key ? 'active' : ''}" data-preset="${key}">
         <div style="font-weight:700;font-size:0.92em;">${App.esc(p.name)}</div>
         <div class="preset-swatches">
@@ -32,6 +33,10 @@
       </button>
     `).join('');
 
+    const allPresets = Object.entries(App.THEME_PRESETS);
+    const darkPresets = allPresets.filter(([, p]) => !p.isLight);
+    const lightPresets = allPresets.filter(([, p]) => p.isLight);
+
     const pickersHtml = COLOR_FIELDS.map(([k, label]) => `
       <div class="field">
         <label>${label}</label>
@@ -43,9 +48,11 @@
     `).join('');
 
     const bodyHtml = `
-      <div class="field">
-        <label>기본 테마 프리셋 (클릭 즉시 적용)</label>
-        <div class="preset-grid" id="th_presets">${presetsHtml}</div>
+      <div class="field" id="th_presets">
+        <div class="preset-group-label">🌙 다크 테마 (3종)</div>
+        <div class="preset-grid">${renderPresetCards(darkPresets)}</div>
+        <div class="preset-group-label" style="margin-top:10px;">☀️ 라이트 테마 (3종)</div>
+        <div class="preset-grid">${renderPresetCards(lightPresets)}</div>
       </div>
 
       <div class="field-row">
@@ -163,8 +170,8 @@
         });
 
         footer.querySelector('#th_reset').addEventListener('click', () => {
-          const def = App.THEME_PRESETS.bynnDark;
-          App.state.theme = { preset: 'bynnDark', isLight: def.isLight, colors: App.clone(def.colors), density: 'normal', fontSize: 13, checkboxSize: 15, classIconSize: 24 };
+          const def = App.THEME_PRESETS.slateDark;
+          App.state.theme = { preset: 'slateDark', isLight: def.isLight, colors: App.clone(def.colors), density: 'normal', fontSize: 13, checkboxSize: 15, classIconSize: 24 };
           body.querySelector('#th_density').value = 'normal';
           body.querySelector('#th_fs').value = 13; body.querySelector('#th_fs_val').textContent = '13px';
           body.querySelector('#th_cb').value = 15; body.querySelector('#th_cb_val').textContent = '15px';

@@ -7,30 +7,36 @@
   const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
   App.WEEKDAYS_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
+  App.QUICK_COLORS = [
+    '#ef4444', '#f97316', '#f59e0b', '#22c55e', '#10b981',
+    '#06b6d4', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#94a3b8'
+  ];
+
+  // 다크 3종 + 라이트 3종
   App.THEME_PRESETS = {
-    bynnDark: {
-      name: '빈아크 다크', isLight: false,
-      colors: { bgMain: '#0f141e', bgCard: '#161d2b', bgElevated: '#1e2738', textMain: '#e6edf7', textMuted: '#8b9bb4', border: '#29354d', accent: '#4c8bf5', checkDone: '#2ecc71', checkMid: '#f59e0b', gold: '#fbbf24', boundGold: '#c084fc' }
+    slateDark: {
+      name: '미드나잇 슬레이트', isLight: false,
+      colors: { bgMain: '#0e1117', bgCard: '#161b22', bgElevated: '#1d2430', textMain: '#e6edf3', textMuted: '#8b949e', border: '#2b3340', accent: '#60a5fa', checkDone: '#34d399', checkMid: '#fbbf24', gold: '#facc15', boundGold: '#c084fc' }
     },
-    oledBlack: {
-      name: '미드나잇 OLED', isLight: false,
-      colors: { bgMain: '#050608', bgCard: '#101218', bgElevated: '#181c24', textMain: '#f1f5f9', textMuted: '#94a3b8', border: '#262b36', accent: '#38bdf8', checkDone: '#22c55e', checkMid: '#f97316', gold: '#facc15', boundGold: '#d8b4fe' }
+    plumDark: {
+      name: '벨벳 로즈다크', isLight: false,
+      colors: { bgMain: '#141218', bgCard: '#1c1922', bgElevated: '#25212d', textMain: '#f2edf7', textMuted: '#9e95ad', border: '#342e40', accent: '#c084fc', checkDone: '#4ade80', checkMid: '#fb923c', gold: '#fcd34d', boundGold: '#f0abfc' }
     },
-    mokokoDark: {
-      name: '모코코 포레스트', isLight: false,
-      colors: { bgMain: '#0d1712', bgCard: '#14241c', bgElevated: '#1b3126', textMain: '#e7f5ec', textMuted: '#8ab39b', border: '#274435', accent: '#4ade80', checkDone: '#84cc16', checkMid: '#eab308', gold: '#fde047', boundGold: '#c4b5fd' }
+    espressoDark: {
+      name: '모카 골드', isLight: false,
+      colors: { bgMain: '#141210', bgCard: '#1d1a17', bgElevated: '#26221e', textMain: '#f3ede6', textMuted: '#a69c91', border: '#36302a', accent: '#e2a856', checkDone: '#6ee7b7', checkMid: '#f59e0b', gold: '#fbbf24', boundGold: '#d8b4fe' }
     },
-    estherGold: {
-      name: '에스더 골드', isLight: false,
-      colors: { bgMain: '#14110f', bgCard: '#1f1a16', bgElevated: '#2a231d', textMain: '#f5efe6', textMuted: '#b0a08d', border: '#3e342a', accent: '#d99b38', checkDone: '#4ade80', checkMid: '#fb923c', gold: '#ffd166', boundGold: '#d8b4fe' }
+    cloudLight: {
+      name: '클라우드 화이트', isLight: true,
+      colors: { bgMain: '#f5f7fa', bgCard: '#ffffff', bgElevated: '#f9fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#e2e8f0', accent: '#3b82f6', checkDone: '#10b981', checkMid: '#f59e0b', gold: '#d97706', boundGold: '#9333ea' }
     },
-    acrasiaLight: {
-      name: '아크라시아 라이트', isLight: true,
-      colors: { bgMain: '#f1f5f9', bgCard: '#ffffff', bgElevated: '#f8fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#cbd5e1', accent: '#2563eb', checkDone: '#16a34a', checkMid: '#d97706', gold: '#d97706', boundGold: '#9333ea' }
+    blossomLight: {
+      name: '피치 블라썸', isLight: true,
+      colors: { bgMain: '#fdf8f8', bgCard: '#ffffff', bgElevated: '#faf2f3', textMain: '#33252a', textMuted: '#8a7279', border: '#eedde0', accent: '#e86f88', checkDone: '#22c55e', checkMid: '#f59e0b', gold: '#d97706', boundGold: '#a855f7' }
     },
-    lavenderLight: {
-      name: '라벤더 소프트', isLight: true,
-      colors: { bgMain: '#f5f3ff', bgCard: '#ffffff', bgElevated: '#ede9fe', textMain: '#2e1065', textMuted: '#6d28d9', border: '#ddd6fe', accent: '#7c3aed', checkDone: '#10b981', checkMid: '#f59e0b', gold: '#d97706', boundGold: '#9333ea' }
+    sageLight: {
+      name: '세이지 크림', isLight: true,
+      colors: { bgMain: '#f4f7f4', bgCard: '#ffffff', bgElevated: '#edf3ee', textMain: '#1f2e26', textMuted: '#637a6d', border: '#d6e3da', accent: '#2e9e73', checkDone: '#16a34a', checkMid: '#e59217', gold: '#ca8a04', boundGold: '#8b5cf6' }
     }
   };
 
@@ -175,8 +181,8 @@
         hideCompleted: false
       },
       theme: {
-        preset: 'bynnDark', isLight: false,
-        colors: App.clone(App.THEME_PRESETS.bynnDark.colors),
+        preset: 'slateDark', isLight: false,
+        colors: App.clone(App.THEME_PRESETS.slateDark.colors),
         density: 'normal', fontSize: 13, checkboxSize: 15, classIconSize: 24
       },
       cycles: [
@@ -193,29 +199,29 @@
       boards: [
         {
           id: 'bd_roster_1', title: '원정대 일일 · 주간 숙제', type: 'roster', orientation: 'char-row',
-          color: '', cycleId: 'weekly', collapsed: false, showGoldSummary: true, charMeta: {}, rows: [],
+          color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: true, charMeta: {}, rows: [],
           cols: [
-            { id: 'c_chaos', label: '쿠르잔 전선', color: '', cycleId: 'daily', defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_guard', label: '가디언 토벌', color: '', cycleId: 'daily', defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_comp', label: '황금 나침반', color: '', cycleId: 'weekly', defaultCell: { type: 'counter', step: 100, goal: 600, showGauge: true } },
-            { id: 'c_r1', label: '레이드 1', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
-            { id: 'c_r2', label: '레이드 2', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
-            { id: 'c_memo', label: '메모', color: '', cycleId: 'none', defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '#22c55e', cycleId: 'daily', defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '#3b82f6', cycleId: 'daily', defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '#f59e0b', cycleId: 'weekly', defaultCell: { type: 'counter', step: 100, goal: 600, showGauge: true } },
+            { id: 'c_r1', label: '레이드 1', color: '#a855f7', cellColor: '#a855f7', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
+            { id: 'c_r2', label: '레이드 2', color: '#ec4899', cellColor: '#ec4899', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
+            { id: 'c_memo', label: '메모', color: '', cellColor: '', cycleId: 'none', defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cells: {}
         },
         {
           id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-row',
-          color: '', cycleId: 'weekly', collapsed: false, showGoldSummary: false, charMeta: {},
+          color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: false, charMeta: {},
           rows: [
-            { id: 'r_1', label: '원정대 황금 나침반', color: '', cycleId: 'weekly' },
-            { id: 'r_2', label: '모험가 의뢰', color: '', cycleId: 'weekly' },
-            { id: 'r_3', label: '필드보스 / 카오스게이트', color: '', cycleId: 'daily' }
+            { id: 'r_1', label: '원정대 황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly' },
+            { id: 'r_2', label: '모험가 의뢰', color: '#3b82f6', cellColor: '', cycleId: 'weekly' },
+            { id: 'r_3', label: '필드보스 / 카오스게이트', color: '#22c55e', cellColor: '', cycleId: 'daily' }
           ],
           cols: [
-            { id: 'cc_1', label: '진행', color: '', cycleId: '', defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'cc_2', label: '점수/수량', color: '', cycleId: '', defaultCell: { type: 'counter', step: 100, goal: 400, showGauge: true } },
-            { id: 'cc_3', label: '비고', color: '', cycleId: '', defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'cc_1', label: '진행', color: '', cellColor: '', cycleId: '', defaultCell: { type: 'checkbox', count: 1 } },
+            { id: 'cc_2', label: '점수/수량', color: '', cellColor: '', cycleId: '', defaultCell: { type: 'counter', step: 100, goal: 400, showGauge: true } },
+            { id: 'cc_3', label: '비고', color: '', cellColor: '', cycleId: '', defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cells: { 'r_1::cc_1': { type: 'empty' }, 'r_3::cc_2': { type: 'empty' } }
         }
@@ -237,6 +243,7 @@
     s.boards.forEach(b => {
       b.cells = b.cells || {}; b.rows = b.rows || []; b.cols = b.cols || [];
       b.charMeta = b.charMeta || {}; b.orientation = b.orientation || 'char-row';
+      if (b.cellColor === undefined) b.cellColor = '';
       if (b.showGoldSummary === undefined) b.showGoldSummary = b.type === 'roster';
     });
     return s;
@@ -295,11 +302,21 @@
       if (board.orientation === 'char-col') {
         return {
           rows: board.rows.map(r => ({ ...r, isChar: false })),
-          cols: chars.map(c => ({ id: c.id, label: c.name, char: c, isChar: true, color: board.charMeta?.[c.id]?.color || '', cycleId: board.charMeta?.[c.id]?.cycleId || '' }))
+          cols: chars.map(c => ({
+            id: c.id, label: c.name, char: c, isChar: true,
+            color: board.charMeta?.[c.id]?.color || '',
+            cellColor: board.charMeta?.[c.id]?.cellColor || '',
+            cycleId: board.charMeta?.[c.id]?.cycleId || ''
+          }))
         };
       }
       return {
-        rows: chars.map(c => ({ id: c.id, label: c.name, char: c, isChar: true, color: board.charMeta?.[c.id]?.color || '', cycleId: board.charMeta?.[c.id]?.cycleId || '' })),
+        rows: chars.map(c => ({
+          id: c.id, label: c.name, char: c, isChar: true,
+          color: board.charMeta?.[c.id]?.color || '',
+          cellColor: board.charMeta?.[c.id]?.cellColor || '',
+          cycleId: board.charMeta?.[c.id]?.cycleId || ''
+        })),
         cols: board.cols.map(c => ({ ...c, isChar: false }))
       };
     }
@@ -335,6 +352,7 @@
       text: own.text ?? '',
       clearOnReset: own.clearOnReset !== undefined ? !!own.clearOnReset : (tpl.clearOnReset !== undefined ? !!tpl.clearOnReset : true),
       color: own.color || '',
+      cellColor: own.cellColor || '',
       cycleId: own.cycleId || ''
     };
   };
@@ -346,8 +364,10 @@
   };
 
   // 상속 우선순위: 셀 → 행 → 열 → 표
-  App.getEffectiveColor = (board, row, col, cell) => cell?.color || row?.color || col?.color || board.color || '';
-  App.getEffectiveCycleId = (board, row, col, cell) => cell?.cycleId || row?.cycleId || col?.cycleId || board.cycleId || 'none';
+  App.getEffectiveCellColor = (board, row, col, cell) =>
+    cell?.cellColor || cell?.color || row?.cellColor || col?.cellColor || board.cellColor || '';
+  App.getEffectiveCycleId = (board, row, col, cell) =>
+    cell?.cycleId || row?.cycleId || col?.cycleId || board.cycleId || 'none';
 
   App.resetSingleCell = (board, rowObj, colObj) => {
     const cell = App.getResolvedCell(board, rowObj, colObj);
@@ -372,7 +392,6 @@
   };
 
   App.applyResetForCycle = (cycleId, isManual = false) => {
-    // 서버 필터와 무관하게 전체 캐릭터 대상으로 리셋
     const prevSel = App.state.settings.selectedServer;
     App.state.settings.selectedServer = 'ALL';
     App.state.boards.forEach(board => {
@@ -380,9 +399,7 @@
       rows.forEach(r => cols.forEach(c => {
         const cell = App.getResolvedCell(board, r, c);
         if (App.getEffectiveCycleId(board, r, c, cell) === cycleId) {
-          if (cell.type === 'rest' || board.cells[cell.key]) {
-            App.resetSingleCell(board, r, c);
-          }
+          if (cell.type === 'rest' || board.cells[cell.key]) App.resetSingleCell(board, r, c);
         }
       }));
     });
@@ -431,16 +448,22 @@
     return html;
   };
 
-  App.buildColorField = (id, value, label = '배경 강조 색상 (비워두면 상속)') => `
-    <div class="field">
-      <label>${App.esc(label)}</label>
-      <div class="color-picker-row">
-        <input type="color" id="${id}_picker" value="${value ? App.esc(value) : '#4c8bf5'}" />
-        <input type="text" class="input" id="${id}_text" value="${App.esc(value || '')}" placeholder="예: #3b82f6 (비우면 상속)" />
-        <button type="button" class="btn btn-sm" id="${id}_clear">초기화</button>
+  App.buildColorField = (id, value, label = '색상 (비우면 기본/상속)') => {
+    const swatches = App.QUICK_COLORS.map(hex =>
+      `<button type="button" class="swatch-dot" data-swatch-for="${id}" data-hex="${hex}" style="background:${hex};" title="${hex}"></button>`
+    ).join('');
+    return `
+      <div class="field">
+        <label>${App.esc(label)}</label>
+        <div class="color-picker-row">
+          <input type="color" id="${id}_picker" value="${value ? App.esc(value) : '#3b82f6'}" />
+          <input type="text" class="input" id="${id}_text" value="${App.esc(value || '')}" placeholder="비우면 기본/상속" />
+          <button type="button" class="btn btn-sm" id="${id}_clear">초기화</button>
+        </div>
+        <div class="swatch-row">${swatches}</div>
       </div>
-    </div>
-  `;
+    `;
+  };
 
   App.bindColorField = (root, id) => {
     const picker = root.querySelector(`#${id}_picker`);
@@ -448,7 +471,16 @@
     const clear = root.querySelector(`#${id}_clear`);
     if (!picker || !text) return;
     picker.addEventListener('input', () => { text.value = picker.value; });
-    text.addEventListener('input', () => { if (/^#[0-9a-fA-F]{6}$/.test(text.value.trim())) picker.value = text.value.trim(); });
+    text.addEventListener('input', () => {
+      if (/^#[0-9a-fA-F]{6}$/.test(text.value.trim())) picker.value = text.value.trim();
+    });
     clear?.addEventListener('click', () => { text.value = ''; });
+    root.querySelectorAll(`[data-swatch-for="${id}"]`).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const hex = btn.dataset.hex;
+        picker.value = hex;
+        text.value = hex;
+      });
+    });
   };
 })();
