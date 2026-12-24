@@ -2,15 +2,42 @@
   'use strict';
 
   const App = window.App;
-  let hoveredCell = null;
+  let hoveredTarget = null;
   let bootReady = false;
 
+  const CELL_CONFIG_KEYS = [
+    'type', 'count', 'goldTradable', 'goldBound', 'bonusCost',
+    'step', 'goal', 'showGauge', 'restMax', 'restGain', 'restCost',
+    'clearOnReset', 'cellColor', 'cycleId'
+  ];
+
+  function flashEl(el) {
+    if (!el) return;
+    el.style.outline = '2px solid var(--accent)';
+    el.style.outlineOffset = '-2px';
+    setTimeout(() => { el.style.outline = ''; el.style.outlineOffset = ''; }, 320);
+  }
+
   function flashCell(boardId, rowId, colId) {
-    const td = document.querySelector(`td.todo-cell[data-board-id="${CSS.escape(boardId)}"][data-row-id="${CSS.escape(rowId)}"][data-col-id="${CSS.escape(colId)}"]`);
-    if (!td) return;
-    td.style.outline = '2px solid var(--accent)';
-    td.style.outlineOffset = '-2px';
-    setTimeout(() => { td.style.outline = ''; td.style.outlineOffset = ''; }, 320);
+    flashEl(document.querySelector(
+      `td.todo-cell[data-board-id="${CSS.escape(boardId)}"][data-row-id="${CSS.escape(rowId)}"][data-col-id="${CSS.escape(colId)}"]`
+    ));
+  }
+
+  function flashHeader(boardId, axis, id) {
+    const attr = axis === 'row' ? 'data-row-id' : 'data-col-id';
+    flashEl(document.querySelector(
+      `th[data-ctx="${axis}"][data-board-id="${CSS.escape(boardId)}"][${attr}="${CSS.escape(id)}"]`
+    ));
+  }
+
+  function pickCellConfig(rawCell) {
+    if (!rawCell) return null;
+    const out = {};
+    CELL_CONFIG_KEYS.forEach(k => {
+      if (rawCell[k] !== undefined) out[k] = rawCell[k];
+    });
+    return Object.keys(out).length ? out : null;
   }
 
   function applyCheckValueToCell(board, r, c, nextVal) {
@@ -61,6 +88,7 @@
     App.renderAll();
   }
 
+  /* ===== Cell Copy / Paste ===== */
   function copyCell(boardId, rowId, colId) {
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
@@ -111,8 +139,8 @@
     const cfg = snap.config;
 
     obj.type = cfg.type;
-    obj.cellColor = cfg.cellColor;
-    obj.cycleId = cfg.cycleId;
+    if (cfg.cellColor) obj.cellColor = cfg.cellColor; else delete obj.cellColor;
+    if (cfg.cycleId) obj.cycleId = cfg.cycleId; else delete obj.cycleId;
 
     if (cfg.type === 'checkbox') {
       obj.count = cfg.count;
@@ -181,6 +209,211 @@
     App.toast(`📥 ${count}개 칸에 복사한 ${configOnly ? '설정을' : '내용을'} 일괄 붙여넣었습니다.`);
   }
 
+  /* ===== Row / Col Header (Axis) Copy / Paste / Duplicate ===== */
+  function copyAxis(boardId, axis, itemId) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const axes = App.getBoardAxes(board, { includeAllChars: true });
+    const list = axis === 'row' ? axes.rows : axes.cols;
+    const otherList = axis === 'row' ? axes.cols : axes.rows;
+    const item = list.find(x => x.id === itemId);
+    if (!item) return;
+
+    let meta;
+    if (item.isChar) {
+      const m = board.charMeta?.[itemId] || {};
+      meta = {
+        label: '',
+        color: m.color || '',
+        cellColor: m.cellColor || '',
+        cycleId: m.cycleId || '',
+        size: axis === 'row' ? (Number(m.height) || 0) : (Number(m.width) || 0),
+        defaultCell: null
+      };
+    } else {
+      const rawArr = axis === 'row' ? board.rows : board.cols;
+      const raw = rawArr.find(x => x.id === itemId);
+      if (!raw) return;
+      meta = {
+        label: raw.label || '',
+        color: raw.color || '',
+        cellColor: raw.cellColor || '',
+        cycleId: raw.cycleId || '',
+        size: axis === 'row' ? (Number(raw.height) || 0) : (Number(raw.width) || 0),
+        defaultCell: raw.defaultCell ? App.clone(raw.defaultCell) : null
+      };
+    }
+
+    const cellsByOtherId = {};
+    const cellsList = [];
+    otherList.forEach(other => {
+      const rId = axis === 'row' ? itemId : other.id;
+      const cId = axis === 'row' ? other.id : itemId;
+      const rawCell = board.cells[App.getCellKey(rId, cId)];
+      const cloned = rawCell ? App.clone(rawCell) : null;
+      cellsByOtherId[other.id] = cloned;
+      cellsList.push({ otherId: other.id, isChar: !!other.isChar, raw: cloned });
+    });
+
+    App.copiedAxis = {
+      sourceBoardId: boardId,
+      sourceAxis: axis,
+      isChar: !!item.isChar,
+      sourceLabel: item.label,
+      meta,
+      cellsByOtherId,
+      cellsList
+    };
+
+    flashHeader(boardId, axis, itemId);
+    App.toast(`📋 ${axis === 'row' ? '행' : '열'}을 복사했습니다 (${item.label})`);
+  }
+
+  function applyAxisCellsFromSnap(board, axis, targetId, snap, configOnly = false) {
+    const axes = App.getBoardAxes(board, { includeAllChars: true });
+    const otherList = axis === 'row' ? axes.cols : axes.rows;
+
+    otherList.forEach((other, idx) => {
+      let srcRaw = null;
+      if (Object.prototype.hasOwnProperty.call(snap.cellsByOtherId, other.id)) {
+        srcRaw = snap.cellsByOtherId[other.id];
+      } else if (!other.isChar && idx < snap.cellsList.length) {
+        srcRaw = snap.cellsList[idx].raw;
+      }
+
+      const rId = axis === 'row' ? targetId : other.id;
+      const cId = axis === 'row' ? other.id : targetId;
+      const key = App.getCellKey(rId, cId);
+
+      if (!configOnly) {
+        if (srcRaw && Object.keys(srcRaw).length) board.cells[key] = App.clone(srcRaw);
+        else delete board.cells[key];
+      } else {
+        const cur = board.cells[key] ? App.clone(board.cells[key]) : {};
+        CELL_CONFIG_KEYS.forEach(k => delete cur[k]);
+        const cfg = pickCellConfig(srcRaw);
+        if (cfg) Object.assign(cur, cfg);
+        if (Object.keys(cur).length) board.cells[key] = cur;
+        else delete board.cells[key];
+      }
+    });
+  }
+
+  function pasteAxis(boardId, axis, targetId, configOnly = false) {
+    const snap = App.copiedAxis;
+    if (!snap) return;
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+
+    const isCharAxis = board.type === 'roster' &&
+      ((axis === 'row' && board.orientation === 'char-row') || (axis === 'col' && board.orientation === 'char-col'));
+
+    if (isCharAxis) {
+      const nextMeta = Object.assign({}, board.charMeta[targetId] || {}, {
+        color: snap.meta.color,
+        cellColor: snap.meta.cellColor,
+        cycleId: snap.meta.cycleId
+      });
+      if (axis === 'row') nextMeta.height = snap.meta.size;
+      else nextMeta.width = snap.meta.size;
+      board.charMeta[targetId] = nextMeta;
+    } else {
+      const rawArr = axis === 'row' ? board.rows : board.cols;
+      const target = rawArr.find(x => x.id === targetId);
+      if (!target) return;
+
+      if (!snap.isChar && snap.meta.label) target.label = snap.meta.label;
+      target.color = snap.meta.color;
+      target.cellColor = snap.meta.cellColor;
+      target.cycleId = snap.meta.cycleId;
+      if (axis === 'row') target.height = snap.meta.size;
+      else target.width = snap.meta.size;
+
+      const isTaskAxis = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
+      if (isTaskAxis) {
+        if (snap.meta.defaultCell) target.defaultCell = App.clone(snap.meta.defaultCell);
+        else delete target.defaultCell;
+      }
+    }
+
+    applyAxisCellsFromSnap(board, axis, targetId, snap, configOnly);
+    App.save();
+    App.renderAll();
+    flashHeader(boardId, axis, targetId);
+    App.toast(configOnly
+      ? `📥 ${axis === 'row' ? '행' : '열'} 제목·설정만 붙여넣었습니다.`
+      : `📥 ${axis === 'row' ? '행' : '열'}을 붙여넣었습니다.`);
+  }
+
+  function duplicateAxis(boardId, axis, itemId) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const isCharAxis = board.type === 'roster' &&
+      ((axis === 'row' && board.orientation === 'char-row') || (axis === 'col' && board.orientation === 'char-col'));
+    if (isCharAxis) return App.toast('캐릭터 줄은 원정대 설정에서 관리됩니다.', true);
+
+    const rawArr = axis === 'row' ? board.rows : board.cols;
+    const idx = rawArr.findIndex(x => x.id === itemId);
+    if (idx < 0) return;
+
+    const orig = rawArr[idx];
+    const copy = App.clone(orig);
+    copy.id = App.uid(axis === 'row' ? 'r' : 'c');
+    copy.label = `${orig.label} (복사)`;
+    rawArr.splice(idx + 1, 0, copy);
+
+    // 개별 셀 오버라이드(빈 칸, 개별 골드, 개별 색상 등)도 체크 상태 제외하고 함께 복제
+    const axes = App.getBoardAxes(board, { includeAllChars: true });
+    const otherList = axis === 'row' ? axes.cols : axes.rows;
+    otherList.forEach(other => {
+      const srcKey = axis === 'row' ? App.getCellKey(orig.id, other.id) : App.getCellKey(other.id, orig.id);
+      const dstKey = axis === 'row' ? App.getCellKey(copy.id, other.id) : App.getCellKey(other.id, copy.id);
+      const cfg = pickCellConfig(board.cells[srcKey]);
+      if (cfg) board.cells[dstKey] = cfg;
+    });
+
+    App.save();
+    App.renderAll();
+    flashHeader(boardId, axis, copy.id);
+    App.toast(`➕ "${copy.label}" ${axis === 'row' ? '행' : '열'}을 복제 추가했습니다.`);
+  }
+
+  function appendCopiedAxisToBoard(boardId, targetAxis = null) {
+    const snap = App.copiedAxis;
+    if (!snap) return App.toast('먼저 복사할 행/열 제목칸에서 Ctrl+C를 눌러주세요.', true);
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+
+    const axis = targetAxis || (
+      board.type === 'roster'
+        ? (board.orientation === 'char-col' ? 'row' : 'col')
+        : snap.sourceAxis
+    );
+    const rawArr = axis === 'row' ? board.rows : board.cols;
+    const isTaskAxis = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
+
+    const newItem = {
+      id: App.uid(axis === 'row' ? 'r' : 'c'),
+      label: snap.meta.label || snap.sourceLabel || '복사된 항목',
+      color: snap.meta.color || '',
+      cellColor: snap.meta.cellColor || '',
+      cycleId: snap.meta.cycleId || ''
+    };
+    if (axis === 'row') newItem.height = snap.meta.size || 0;
+    else newItem.width = snap.meta.size || 0;
+    if (isTaskAxis) {
+      newItem.defaultCell = snap.meta.defaultCell ? App.clone(snap.meta.defaultCell) : { type: 'checkbox', count: 1 };
+    }
+
+    rawArr.push(newItem);
+    applyAxisCellsFromSnap(board, axis, newItem.id, snap, true);
+    App.save();
+    App.renderAll();
+    flashHeader(boardId, axis, newItem.id);
+    App.toast(`➕ 복사한 "${newItem.label}"을(를) 새 ${axis === 'row' ? '행' : '열'}으로 추가했습니다.`);
+  }
+
+  /* ===== Check / Bonus / Counter Mutations ===== */
   function afterCheckMutation(board, rowId, colId, isGoldAffecting) {
     App.save();
     App.renderGoldBar?.();
@@ -349,18 +582,33 @@
     });
   }
 
+  /* Expose helpers for modals */
   App.copyCell = copyCell;
   App.pasteCell = pasteCell;
   App.pasteCellToAxis = pasteCellToAxis;
+  App.copyAxis = copyAxis;
+  App.pasteAxis = pasteAxis;
+  App.duplicateAxis = duplicateAxis;
+  App.appendCopiedAxisToBoard = appendCopiedAxisToBoard;
   App.bulkSetCheckboxes = bulkSetCheckboxes;
   App.setCellCheckState = setCellCheckState;
 
-  /* Track Hovered Cell for Ctrl+C / Ctrl+V */
+  /* Track Hovered Cell or Row/Col Header for Ctrl+C / Ctrl+V */
   document.addEventListener('mouseover', (e) => {
     const td = e.target.closest('td.todo-cell');
-    hoveredCell = td ? { boardId: td.dataset.boardId, rowId: td.dataset.rowId, colId: td.dataset.colId } : null;
+    if (td) {
+      hoveredTarget = { kind: 'cell', boardId: td.dataset.boardId, rowId: td.dataset.rowId, colId: td.dataset.colId };
+      return;
+    }
+    const th = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
+    if (th) {
+      const kind = th.dataset.ctx;
+      hoveredTarget = { kind, boardId: th.dataset.boardId, id: kind === 'row' ? th.dataset.rowId : th.dataset.colId };
+      return;
+    }
+    hoveredTarget = null;
   });
-  document.documentElement.addEventListener('mouseleave', () => { hoveredCell = null; });
+  document.documentElement.addEventListener('mouseleave', () => { hoveredTarget = null; });
 
   /* Global Click Delegation */
   document.addEventListener('click', (e) => {
@@ -534,7 +782,7 @@
     else if (kind === 'cell') App.openCellModal?.(boardId, target.dataset.rowId, target.dataset.colId);
   });
 
-  /* Keyboard Shortcuts: ESC, Ctrl+C, Ctrl+V, Ctrl+Shift+V */
+  /* Keyboard Shortcuts: ESC, Ctrl+C, Ctrl+V, Ctrl+Shift+V (Cell + Row/Col Header) */
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       App.closeModal(); setActiveCounter(null);
@@ -543,16 +791,26 @@
     if (document.getElementById('modal-backdrop')?.classList.contains('open')) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+    if (!hoveredTarget) return;
 
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC') {
       if (window.getSelection()?.toString()) return;
-      if (!hoveredCell) return;
       e.preventDefault();
-      copyCell(hoveredCell.boardId, hoveredCell.rowId, hoveredCell.colId);
+      if (hoveredTarget.kind === 'cell') {
+        copyCell(hoveredTarget.boardId, hoveredTarget.rowId, hoveredTarget.colId);
+      } else {
+        copyAxis(hoveredTarget.boardId, hoveredTarget.kind, hoveredTarget.id);
+      }
     } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyV') {
-      if (!hoveredCell || !App.copiedCell) return;
-      e.preventDefault();
-      pasteCell(hoveredCell.boardId, hoveredCell.rowId, hoveredCell.colId, e.shiftKey);
+      if (hoveredTarget.kind === 'cell') {
+        if (!App.copiedCell) return;
+        e.preventDefault();
+        pasteCell(hoveredTarget.boardId, hoveredTarget.rowId, hoveredTarget.colId, e.shiftKey);
+      } else {
+        if (!App.copiedAxis) return;
+        e.preventDefault();
+        pasteAxis(hoveredTarget.boardId, hoveredTarget.kind, hoveredTarget.id, e.shiftKey);
+      }
     }
   });
 

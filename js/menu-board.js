@@ -8,6 +8,17 @@
     else obj[key] = val;
   }
 
+  function cleanupAxisCells(board, axis, itemId) {
+    if (!board.cells) return;
+    const prefix = `${itemId}::`;
+    const suffix = `::${itemId}`;
+    Object.keys(board.cells).forEach(k => {
+      if ((axis === 'row' && k.startsWith(prefix)) || (axis === 'col' && k.endsWith(suffix))) {
+        delete board.cells[k];
+      }
+    });
+  }
+
   function renderOrientOptions(type, selected) {
     if (type === 'roster') {
       return `
@@ -28,10 +39,15 @@
       : App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
+    const appendAxisBtn = (!isNew && App.copiedAxis)
+      ? `<button type="button" class="btn btn-sm" id="bm_append_axis">➕ 복사한 "${App.esc(App.copiedAxis.sourceLabel)}" 추가</button>`
+      : '';
+
     const quickBar = !isNew ? `
       <div class="quick-bar">
         <button type="button" class="btn btn-sm" id="bm_bulk_done">✓ 표 전체 완료</button>
         <button type="button" class="btn btn-sm" id="bm_bulk_clear">↺ 표 전체 해제</button>
+        ${appendAxisBtn}
       </div>
     ` : '';
 
@@ -108,6 +124,7 @@
 
         body.querySelector('#bm_bulk_done')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(board.id, 'board', null, 1); App.closeModal(); });
         body.querySelector('#bm_bulk_clear')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(board.id, 'board', null, 0); App.closeModal(); });
+        body.querySelector('#bm_append_axis')?.addEventListener('click', () => { App.appendCopiedAxisToBoard?.(board.id); App.closeModal(); });
 
         footer.querySelector('#bm_save').addEventListener('click', () => {
           const title = body.querySelector('#bm_title').value.trim() || '제목 없는 표';
@@ -148,7 +165,6 @@
               rows: initRows, cols: initCols, cells: {}
             });
           } else {
-            // 원정대 표·자유 표 모두 배치 방향 변경 시 행↔열 및 셀 데이터 안전하게 전환
             if (board.orientation !== orientation) {
               const swapped = {};
               Object.entries(board.cells || {}).forEach(([k, v]) => {
@@ -248,13 +264,16 @@
     body.querySelector(`#${prefix}_txt_box`).style.display = effType === 'text' ? '' : 'none';
   }
 
-  function buildAxisQuickBar(axisKo) {
+  function buildAxisQuickBar(axisKo, isCharAxis) {
     return `
       <div class="quick-bar">
-        <button type="button" class="btn btn-sm" id="ax_q_done">✓ 이 ${axisKo} 모두 완료</button>
-        <button type="button" class="btn btn-sm" id="ax_q_mid">▬ 모두 중간(-)</button>
-        <button type="button" class="btn btn-sm" id="ax_q_clear">↺ 모두 해제</button>
-        ${App.copiedCell ? `<button type="button" class="btn btn-sm" id="ax_q_paste">📥 복사한 칸 설정 일괄 붙여넣기</button>` : ''}
+        <button type="button" class="btn btn-sm" id="ax_q_done">✓ 모두 완료</button>
+        <button type="button" class="btn btn-sm" id="ax_q_mid">▬ 중간(-)</button>
+        <button type="button" class="btn btn-sm" id="ax_q_clear">↺ 해제</button>
+        <button type="button" class="btn btn-sm" id="ax_q_copy">📋 이 ${axisKo} 복사</button>
+        ${!isCharAxis ? `<button type="button" class="btn btn-sm" id="ax_q_dup">➕ 새 ${axisKo}으로 복제</button>` : ''}
+        ${App.copiedAxis ? `<button type="button" class="btn btn-sm" id="ax_q_paste_all">📥 붙여넣기 (전체)</button><button type="button" class="btn btn-sm" id="ax_q_paste_cfg">📥 제목·설정만</button>` : ''}
+        ${App.copiedCell ? `<button type="button" class="btn btn-sm" id="ax_q_paste_cell">📥 복사한 칸 일괄 적용</button>` : ''}
       </div>
     `;
   }
@@ -263,7 +282,11 @@
     body.querySelector('#ax_q_done')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 1); App.closeModal(); });
     body.querySelector('#ax_q_mid')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 2); App.closeModal(); });
     body.querySelector('#ax_q_clear')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 0); App.closeModal(); });
-    body.querySelector('#ax_q_paste')?.addEventListener('click', () => { App.pasteCellToAxis?.(boardId, axis, itemId, true); App.closeModal(); });
+    body.querySelector('#ax_q_copy')?.addEventListener('click', () => { App.copyAxis?.(boardId, axis, itemId); App.closeModal(); });
+    body.querySelector('#ax_q_dup')?.addEventListener('click', () => { App.duplicateAxis?.(boardId, axis, itemId); App.closeModal(); });
+    body.querySelector('#ax_q_paste_all')?.addEventListener('click', () => { App.pasteAxis?.(boardId, axis, itemId, false); App.closeModal(); });
+    body.querySelector('#ax_q_paste_cfg')?.addEventListener('click', () => { App.pasteAxis?.(boardId, axis, itemId, true); App.closeModal(); });
+    body.querySelector('#ax_q_paste_cell')?.addEventListener('click', () => { App.pasteCellToAxis?.(boardId, axis, itemId, true); App.closeModal(); });
   }
 
   App.openAxisModal = (boardId, axis, itemId) => {
@@ -283,7 +306,7 @@
       App.openModal({
         title: `캐릭터 라인 설정: ${ch.name}`,
         bodyHtml: `
-          ${buildAxisQuickBar(axisKo)}
+          ${buildAxisQuickBar(axisKo, true)}
           <div class="field">
             <label>캐릭터 메모</label>
             <input class="input" id="ax_cmemo" value="${App.esc(ch.memo || '')}" placeholder="예: 고정팟 목 9시 / 1막 하드 예정" />
@@ -333,7 +356,7 @@
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
 
     const bodyHtml = `
-      ${buildAxisQuickBar(axisKo)}
+      ${buildAxisQuickBar(axisKo, false)}
       <div class="field-row">
         <div class="field"><label>${axisKo} 이름</label><input class="input" id="ax_label" value="${App.esc(item.label)}" /></div>
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
@@ -376,6 +399,7 @@
         footer.querySelector('#ax_del').addEventListener('click', () => {
           if (!confirm(`"${item.label}" ${axisKo}을 삭제하시겠습니까?`)) return;
           list.splice(idx, 1);
+          cleanupAxisCells(board, axis, item.id);
           App.save(); App.renderAll(); App.closeModal();
         });
         footer.querySelector('#ax_save').addEventListener('click', () => {

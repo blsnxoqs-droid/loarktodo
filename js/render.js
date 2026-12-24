@@ -269,7 +269,7 @@
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 초기화"></span></th>`;
+          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 초기화"></span></th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
@@ -294,7 +294,7 @@
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 초기화"></span></th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 초기화"></span></th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow
@@ -592,10 +592,11 @@
     const container = document.getElementById('boards-container');
     if (!container) return;
 
+    // 재렌더링 전 각 표의 가로·세로 스크롤 위치 모두 저장
     const scrollMap = {};
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
-      if (wrap) scrollMap[card.dataset.boardId] = wrap.scrollLeft;
+      if (wrap) scrollMap[card.dataset.boardId] = { left: wrap.scrollLeft, top: wrap.scrollTop };
     });
 
     if (!App.state.boards.length) {
@@ -605,10 +606,14 @@
     container.innerHTML = App.state.boards.map(renderBoardCard).join('');
     bindDragAndResize();
 
+    // 가로·세로 스크롤 위치 복원
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
       const saved = scrollMap[card.dataset.boardId];
-      if (wrap && saved) wrap.scrollLeft = saved;
+      if (wrap && saved) {
+        wrap.scrollLeft = saved.left;
+        wrap.scrollTop = saved.top;
+      }
     });
   };
 
