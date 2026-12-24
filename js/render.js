@@ -469,10 +469,11 @@
       });
     });
 
-    // 4. Column Edge Resize (Drag & Double-Click Reset)
+    // 4. Column Edge Resize (3px 이상 드래그 시만 리사이즈 · 더블클릭 시 초기화)
     document.querySelectorAll('.col-resizer').forEach(handle => {
       handle.addEventListener('mousedown', e => {
         e.preventDefault(); e.stopPropagation();
+        if (e.detail >= 2) return;
         const th = handle.closest('th');
         const table = th?.closest('table');
         const colEl = table?.querySelectorAll('colgroup col')[th.cellIndex];
@@ -484,10 +485,16 @@
         const isStretch = !!board.stretchCols;
         const startTableW = parseFloat(isStretch ? table.style.minWidth : table.style.width) || table.getBoundingClientRect().width;
         let finalW = Math.round(startW);
-        handle.classList.add('resizing');
+        let moved = false;
 
         const onMove = ev => {
-          finalW = Math.max(46, Math.round(startW + (ev.clientX - startX)));
+          const dx = ev.clientX - startX;
+          if (!moved && Math.abs(dx) < 3) return;
+          if (!moved) {
+            moved = true;
+            handle.classList.add('resizing');
+          }
+          finalW = Math.max(46, Math.round(startW + dx));
           colEl.style.width = `${finalW}px`;
           const nextTableW = Math.max(200, Math.round(startTableW + (finalW - startW)));
           if (isStretch) table.style.minWidth = `${nextTableW}px`;
@@ -497,6 +504,7 @@
           handle.classList.remove('resizing');
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
+          if (!moved) return;
           if (handle.dataset.resizeCorner) {
             board.headerWidth = finalW;
           } else {
@@ -517,7 +525,7 @@
       });
 
       handle.addEventListener('dblclick', e => {
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
         if (!board) return;
         if (handle.dataset.resizeCorner) {
@@ -536,10 +544,11 @@
       });
     });
 
-    // 5. Row Edge Resize (Drag & Double-Click Reset)
+    // 5. Row Edge Resize (3px 이상 드래그 시만 리사이즈 · 더블클릭 시 초기화)
     document.querySelectorAll('.row-resizer').forEach(handle => {
       handle.addEventListener('mousedown', e => {
         e.preventDefault(); e.stopPropagation();
+        if (e.detail >= 2) return;
         const tr = handle.closest('tr');
         const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
         if (!tr || !board) return;
@@ -547,16 +556,23 @@
         const startY = e.clientY;
         const startH = tr.getBoundingClientRect().height;
         let finalH = Math.round(startH);
-        handle.classList.add('resizing');
+        let moved = false;
 
         const onMove = ev => {
-          finalH = Math.max(26, Math.round(startH + (ev.clientY - startY)));
+          const dy = ev.clientY - startY;
+          if (!moved && Math.abs(dy) < 3) return;
+          if (!moved) {
+            moved = true;
+            handle.classList.add('resizing');
+          }
+          finalH = Math.max(26, Math.round(startH + dy));
           tr.style.height = `${finalH}px`;
         };
         const onUp = () => {
           handle.classList.remove('resizing');
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
+          if (!moved) return;
           const rowId = handle.dataset.resizeRow;
           if (board.type === 'roster' && board.orientation === 'char-row') {
             board.charMeta[rowId] = board.charMeta[rowId] || {};
@@ -572,7 +588,7 @@
       });
 
       handle.addEventListener('dblclick', e => {
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
         if (!board) return;
         const rowId = handle.dataset.resizeRow;
@@ -592,7 +608,6 @@
     const container = document.getElementById('boards-container');
     if (!container) return;
 
-    // 재렌더링 전 각 표의 가로·세로 스크롤 위치 모두 저장
     const scrollMap = {};
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
@@ -606,7 +621,6 @@
     container.innerHTML = App.state.boards.map(renderBoardCard).join('');
     bindDragAndResize();
 
-    // 가로·세로 스크롤 위치 복원
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
       const saved = scrollMap[card.dataset.boardId];
