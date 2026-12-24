@@ -21,6 +21,45 @@
     App.refreshCell(boardId, rowId, colId);
   }
 
+  // 행 / 열 / 표 전체 체크박스 일괄 변경
+  function bulkSetCheckboxes(boardId, scope, targetId, mode) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const { rows, cols } = App.getBoardAxes(board);
+    const targetRows = scope === 'row' ? rows.filter(r => r.id === targetId) : rows;
+    const targetCols = scope === 'col' ? cols.filter(c => c.id === targetId) : cols;
+
+    const targets = [];
+    targetRows.forEach(r => {
+      targetCols.forEach(c => {
+        const cell = App.getResolvedCell(board, r, c);
+        if (cell.type === 'checkbox') targets.push({ r, c, cell });
+      });
+    });
+
+    if (!targets.length) {
+      App.toast('해당 영역에 체크박스 셀이 없습니다.', true);
+      return;
+    }
+
+    let nextVal = mode;
+    if (mode === 'toggle') {
+      const allDone = targets.every(({ cell }) => cell.checks.every(v => v === 1));
+      nextVal = allDone ? 0 : 1;
+    } else if (mode === 'toggle-mid') {
+      const allMid = targets.every(({ cell }) => cell.checks.every(v => v === 2));
+      nextVal = allMid ? 0 : 2;
+    }
+
+    targets.forEach(({ r, c, cell }) => {
+      const raw = App.ensureCellObj(board, r.id, c.id);
+      raw.checks = Array(cell.count).fill(nextVal);
+    });
+
+    App.save();
+    targets.forEach(({ r, c }) => App.refreshCell(boardId, r.id, c.id));
+  }
+
   function stepCounter(boardId, rowId, colId, delta) {
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
@@ -122,6 +161,17 @@
     }
   });
 
+  /* Double-Click Row / Col Header to Bulk Toggle */
+  document.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button')) return;
+    const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
+    if (!header) return;
+    window.getSelection()?.removeAllRanges();
+    const kind = header.dataset.ctx;
+    const targetId = kind === 'row' ? header.dataset.rowId : header.dataset.colId;
+    bulkSetCheckboxes(header.dataset.boardId, kind, targetId, e.altKey ? 'toggle-mid' : 'toggle');
+  });
+
   /* Mouse Wheel on Active Counter */
   document.addEventListener('wheel', (e) => {
     const wrap = e.target.closest('.counter-wrap.active');
@@ -157,26 +207,41 @@
 
     const kind = target.dataset.ctx;
     const boardId = target.dataset.boardId;
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
 
     if (kind === 'board') {
       App.openContextMenu(e.clientX, e.clientY, [
-        { title: '표 메뉴' },
+        { title: `표: ${board.title}` },
+        { label: '✓ 표 전체 체크박스 완료', onClick: () => bulkSetCheckboxes(boardId, 'board', null, 1) },
+        { label: '↺ 표 전체 체크박스 해제', onClick: () => bulkSetCheckboxes(boardId, 'board', null, 0) },
+        { sep: true },
         { label: '⚙ 표 설정 (제목/색상/주기/삭제)', onClick: () => App.openBoardModal?.(boardId) }
       ]);
     } else if (kind === 'row') {
+      const rowId = target.dataset.rowId;
+      const r = App.getBoardAxes(board).rows.find(x => x.id === rowId);
       App.openContextMenu(e.clientX, e.clientY, [
-        { title: '행 메뉴' },
-        { label: '⚙ 행 설정 (이름/색상/주기/순서)', onClick: () => App.openAxisModal?.(boardId, 'row', target.dataset.rowId) }
+        { title: `행: ${r?.label || ''}` },
+        { label: '✓ 이 행 모두 완료 (✓)', onClick: () => bulkSetCheckboxes(boardId, 'row', rowId, 1) },
+        { label: '▬ 이 행 모두 중간 표시 (-)', onClick: () => bulkSetCheckboxes(boardId, 'row', rowId, 2) },
+        { label: '↺ 이 행 모두 해제', onClick: () => bulkSetCheckboxes(boardId, 'row', rowId, 0) },
+        { sep: true },
+        { label: '⚙ 행 설정 (이름/색상/주기/순서)', onClick: () => App.openAxisModal?.(boardId, 'row', rowId) }
       ]);
     } else if (kind === 'col') {
+      const colId = target.dataset.colId;
+      const c = App.getBoardAxes(board).cols.find(x => x.id === colId);
       App.openContextMenu(e.clientX, e.clientY, [
-        { title: '열 메뉴' },
-        { label: '⚙ 열 설정 (이름/색상/주기/기본셀)', onClick: () => App.openAxisModal?.(boardId, 'col', target.dataset.colId) }
+        { title: `열: ${c?.label || ''}` },
+        { label: '✓ 이 열 모두 완료 (✓)', onClick: () => bulkSetCheckboxes(boardId, 'col', colId, 1) },
+        { label: '▬ 이 열 모두 중간 표시 (-)', onClick: () => bulkSetCheckboxes(boardId, 'col', colId, 2) },
+        { label: '↺ 이 열 모두 해제', onClick: () => bulkSetCheckboxes(boardId, 'col', colId, 0) },
+        { sep: true },
+        { label: '⚙ 열 설정 (이름/색상/주기/기본셀)', onClick: () => App.openAxisModal?.(boardId, 'col', colId) }
       ]);
     } else if (kind === 'cell') {
       const { rowId, colId } = target.dataset;
-      const board = App.state.boards.find(b => b.id === boardId);
-      if (!board) return;
       const { rows, cols } = App.getBoardAxes(board);
       const r = rows.find(x => x.id === rowId);
       const c = cols.find(x => x.id === colId);
