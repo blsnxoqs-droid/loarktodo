@@ -13,12 +13,14 @@
     ['accent', '강조색 (버튼/포커스)'],
     ['checkDone', '완료 (✓) 색'],
     ['checkMid', '중간 표시 (-) 색'],
-    ['gold', '골드 별표 (★) 색']
+    ['gold', '거래가능 골드 / ★ 색'],
+    ['boundGold', '귀속 골드 색']
   ];
 
   App.openThemeModal = () => {
+    const th = App.state.theme;
     const presetsHtml = Object.entries(App.THEME_PRESETS).map(([key, p]) => `
-      <button type="button" class="preset-card ${App.state.theme.preset === key ? 'active' : ''}" data-preset="${key}">
+      <button type="button" class="preset-card ${th.preset === key ? 'active' : ''}" data-preset="${key}">
         <div style="font-weight:700;font-size:0.92em;">${App.esc(p.name)}</div>
         <div class="preset-swatches">
           <span class="preset-swatch" style="background:${p.colors.bgMain};"></span>
@@ -34,8 +36,8 @@
       <div class="field">
         <label>${label}</label>
         <div class="color-picker-row">
-          <input type="color" data-ck="${k}" value="${App.esc(App.state.theme.colors[k])}" />
-          <input type="text" class="input" data-ct="${k}" value="${App.esc(App.state.theme.colors[k])}" />
+          <input type="color" data-ck="${k}" value="${App.esc(th.colors[k] || '#c084fc')}" />
+          <input type="text" class="input" data-ct="${k}" value="${App.esc(th.colors[k] || '#c084fc')}" />
         </div>
       </div>
     `).join('');
@@ -50,21 +52,34 @@
         <div class="field">
           <label>표 여백 밀도</label>
           <select class="select" id="th_density">
-            <option value="compact" ${App.state.theme.density === 'compact' ? 'selected' : ''}>좁게 (한눈에 많이 보기)</option>
-            <option value="normal" ${App.state.theme.density === 'normal' ? 'selected' : ''}>보통 (기본)</option>
-            <option value="comfortable" ${App.state.theme.density === 'comfortable' ? 'selected' : ''}>넓게 (여유롭게)</option>
+            <option value="compact" ${th.density === 'compact' ? 'selected' : ''}>좁게 (한눈에 많이 보기)</option>
+            <option value="normal" ${th.density === 'normal' ? 'selected' : ''}>보통 (기본)</option>
+            <option value="comfortable" ${th.density === 'comfortable' ? 'selected' : ''}>넓게 (여유롭게)</option>
           </select>
         </div>
         <div class="field">
-          <label>글꼴 크기: <span id="th_fs_val">${App.state.theme.fontSize || 13}px</span></label>
-          <input type="range" id="th_fs" min="11" max="18" step="1" value="${App.state.theme.fontSize || 13}" style="width:100%;" />
+          <label>글꼴 크기: <span id="th_fs_val">${th.fontSize || 13}px</span></label>
+          <input type="range" id="th_fs" min="11" max="18" step="1" value="${th.fontSize || 13}" style="width:100%;" />
         </div>
-        <div class="field" style="justify-content:center;">
-          <label class="check-label">
-            <input type="checkbox" id="th_light" ${App.state.theme.isLight ? 'checked' : ''} />
-            라이트 테마 기준 (단색 아이콘 검정화)
-          </label>
+        <div class="field">
+          <label>체크박스 크기: <span id="th_cb_val">${th.checkboxSize || 15}px</span></label>
+          <input type="range" id="th_cb" min="12" max="24" step="1" value="${th.checkboxSize || 15}" style="width:100%;" />
         </div>
+        <div class="field">
+          <label>직업 아이콘 크기: <span id="th_ic_val">${th.classIconSize || 24}px</span></label>
+          <input type="range" id="th_ic" min="16" max="36" step="1" value="${th.classIconSize || 24}" style="width:100%;" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label class="check-label">
+          <input type="checkbox" id="th_light" ${th.isLight ? 'checked' : ''} />
+          라이트 테마 기준 (단색 아이콘 검정화)
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="th_srv_filter" ${App.state.settings.showServerFilter ? 'checked' : ''} />
+          상단에 서버별 필터 바 표시
+        </label>
       </div>
 
       <div class="field">
@@ -74,7 +89,7 @@
     `;
 
     App.openModal({
-      title: '테마 / 색상 / 화면 밀도 설정',
+      title: '테마 / 색상 / 크기 및 화면 설정',
       large: true,
       bodyHtml,
       footerHtml: `
@@ -84,11 +99,10 @@
       onMount: (body, footer) => {
         const syncInputs = () => {
           COLOR_FIELDS.forEach(([k]) => {
-            const val = App.state.theme.colors[k];
+            const val = App.state.theme.colors[k] || '#c084fc';
             const p = body.querySelector(`input[data-ck="${k}"]`);
             const t = body.querySelector(`input[data-ct="${k}"]`);
-            if (p) p.value = val;
-            if (t) t.value = val;
+            if (p) p.value = val; if (t) t.value = val;
           });
           body.querySelector('#th_light').checked = !!App.state.theme.isLight;
           body.querySelectorAll('.preset-card').forEach(el => {
@@ -108,46 +122,53 @@
         });
 
         body.querySelector('#th_density').addEventListener('change', e => {
-          App.state.theme.density = e.target.value;
-          App.applyTheme(); App.save();
+          App.state.theme.density = e.target.value; App.applyTheme(); App.save();
         });
-
         body.querySelector('#th_fs').addEventListener('input', e => {
-          const sz = parseInt(e.target.value, 10) || 13;
-          App.state.theme.fontSize = sz;
-          body.querySelector('#th_fs_val').textContent = `${sz}px`;
+          const v = parseInt(e.target.value, 10) || 13;
+          App.state.theme.fontSize = v; body.querySelector('#th_fs_val').textContent = `${v}px`;
           App.applyTheme(); App.save();
         });
-
-        body.querySelector('#th_light').addEventListener('change', e => {
-          App.state.theme.isLight = e.target.checked;
+        body.querySelector('#th_cb').addEventListener('input', e => {
+          const v = parseInt(e.target.value, 10) || 15;
+          App.state.theme.checkboxSize = v; body.querySelector('#th_cb_val').textContent = `${v}px`;
           App.applyTheme(); App.save();
+        });
+        body.querySelector('#th_ic').addEventListener('input', e => {
+          const v = parseInt(e.target.value, 10) || 24;
+          App.state.theme.classIconSize = v; body.querySelector('#th_ic_val').textContent = `${v}px`;
+          App.applyTheme(); App.save();
+        });
+        body.querySelector('#th_light').addEventListener('change', e => {
+          App.state.theme.isLight = e.target.checked; App.applyTheme(); App.save();
+        });
+        body.querySelector('#th_srv_filter').addEventListener('change', e => {
+          App.state.settings.showServerFilter = e.target.checked;
+          if (!e.target.checked) App.state.settings.selectedServer = 'ALL';
+          App.save(); App.renderAll();
         });
 
         body.querySelector('#th_colors').addEventListener('input', e => {
           const ck = e.target.dataset.ck;
           const ct = e.target.dataset.ct;
           if (ck) {
-            App.state.theme.preset = 'custom';
-            App.state.theme.colors[ck] = e.target.value;
-            const txt = body.querySelector(`input[data-ct="${ck}"]`);
-            if (txt) txt.value = e.target.value;
+            App.state.theme.preset = 'custom'; App.state.theme.colors[ck] = e.target.value;
+            const txt = body.querySelector(`input[data-ct="${ck}"]`); if (txt) txt.value = e.target.value;
             App.applyTheme(); App.save();
           } else if (ct && /^#[0-9a-fA-F]{6}$/.test(e.target.value.trim())) {
-            App.state.theme.preset = 'custom';
-            App.state.theme.colors[ct] = e.target.value.trim();
-            const pic = body.querySelector(`input[data-ck="${ct}"]`);
-            if (pic) pic.value = e.target.value.trim();
+            App.state.theme.preset = 'custom'; App.state.theme.colors[ct] = e.target.value.trim();
+            const pic = body.querySelector(`input[data-ck="${ct}"]`); if (pic) pic.value = e.target.value.trim();
             App.applyTheme(); App.save();
           }
         });
 
         footer.querySelector('#th_reset').addEventListener('click', () => {
           const def = App.THEME_PRESETS.bynnDark;
-          App.state.theme = { preset: 'bynnDark', isLight: def.isLight, colors: App.clone(def.colors), density: 'normal', fontSize: 13 };
+          App.state.theme = { preset: 'bynnDark', isLight: def.isLight, colors: App.clone(def.colors), density: 'normal', fontSize: 13, checkboxSize: 15, classIconSize: 24 };
           body.querySelector('#th_density').value = 'normal';
-          body.querySelector('#th_fs').value = 13;
-          body.querySelector('#th_fs_val').textContent = '13px';
+          body.querySelector('#th_fs').value = 13; body.querySelector('#th_fs_val').textContent = '13px';
+          body.querySelector('#th_cb').value = 15; body.querySelector('#th_cb_val').textContent = '15px';
+          body.querySelector('#th_ic').value = 24; body.querySelector('#th_ic_val').textContent = '24px';
           App.applyTheme(); App.save(); syncInputs();
           App.toast('테마를 기본값으로 초기화했습니다.');
         });

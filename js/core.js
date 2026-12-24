@@ -10,27 +10,27 @@
   App.THEME_PRESETS = {
     bynnDark: {
       name: '빈아크 다크', isLight: false,
-      colors: { bgMain: '#0f141e', bgCard: '#161d2b', bgElevated: '#1e2738', textMain: '#e6edf7', textMuted: '#8b9bb4', border: '#29354d', accent: '#4c8bf5', checkDone: '#2ecc71', checkMid: '#f59e0b', gold: '#fbbf24' }
+      colors: { bgMain: '#0f141e', bgCard: '#161d2b', bgElevated: '#1e2738', textMain: '#e6edf7', textMuted: '#8b9bb4', border: '#29354d', accent: '#4c8bf5', checkDone: '#2ecc71', checkMid: '#f59e0b', gold: '#fbbf24', boundGold: '#c084fc' }
     },
     oledBlack: {
       name: '미드나잇 OLED', isLight: false,
-      colors: { bgMain: '#050608', bgCard: '#101218', bgElevated: '#181c24', textMain: '#f1f5f9', textMuted: '#94a3b8', border: '#262b36', accent: '#38bdf8', checkDone: '#22c55e', checkMid: '#f97316', gold: '#facc15' }
+      colors: { bgMain: '#050608', bgCard: '#101218', bgElevated: '#181c24', textMain: '#f1f5f9', textMuted: '#94a3b8', border: '#262b36', accent: '#38bdf8', checkDone: '#22c55e', checkMid: '#f97316', gold: '#facc15', boundGold: '#d8b4fe' }
     },
     mokokoDark: {
       name: '모코코 포레스트', isLight: false,
-      colors: { bgMain: '#0d1712', bgCard: '#14241c', bgElevated: '#1b3126', textMain: '#e7f5ec', textMuted: '#8ab39b', border: '#274435', accent: '#4ade80', checkDone: '#84cc16', checkMid: '#eab308', gold: '#fde047' }
+      colors: { bgMain: '#0d1712', bgCard: '#14241c', bgElevated: '#1b3126', textMain: '#e7f5ec', textMuted: '#8ab39b', border: '#274435', accent: '#4ade80', checkDone: '#84cc16', checkMid: '#eab308', gold: '#fde047', boundGold: '#c4b5fd' }
     },
     estherGold: {
       name: '에스더 골드', isLight: false,
-      colors: { bgMain: '#14110f', bgCard: '#1f1a16', bgElevated: '#2a231d', textMain: '#f5efe6', textMuted: '#b0a08d', border: '#3e342a', accent: '#d99b38', checkDone: '#4ade80', checkMid: '#fb923c', gold: '#ffd166' }
+      colors: { bgMain: '#14110f', bgCard: '#1f1a16', bgElevated: '#2a231d', textMain: '#f5efe6', textMuted: '#b0a08d', border: '#3e342a', accent: '#d99b38', checkDone: '#4ade80', checkMid: '#fb923c', gold: '#ffd166', boundGold: '#d8b4fe' }
     },
     acrasiaLight: {
       name: '아크라시아 라이트', isLight: true,
-      colors: { bgMain: '#f1f5f9', bgCard: '#ffffff', bgElevated: '#f8fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#cbd5e1', accent: '#2563eb', checkDone: '#16a34a', checkMid: '#d97706', gold: '#eab308' }
+      colors: { bgMain: '#f1f5f9', bgCard: '#ffffff', bgElevated: '#f8fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#cbd5e1', accent: '#2563eb', checkDone: '#16a34a', checkMid: '#d97706', gold: '#d97706', boundGold: '#9333ea' }
     },
     lavenderLight: {
       name: '라벤더 소프트', isLight: true,
-      colors: { bgMain: '#f5f3ff', bgCard: '#ffffff', bgElevated: '#ede9fe', textMain: '#2e1065', textMuted: '#6d28d9', border: '#ddd6fe', accent: '#7c3aed', checkDone: '#10b981', checkMid: '#f59e0b', gold: '#f59e0b' }
+      colors: { bgMain: '#f5f3ff', bgCard: '#ffffff', bgElevated: '#ede9fe', textMain: '#2e1065', textMuted: '#6d28d9', border: '#ddd6fe', accent: '#7c3aed', checkDone: '#10b981', checkMid: '#f59e0b', gold: '#d97706', boundGold: '#9333ea' }
     }
   };
 
@@ -63,6 +63,7 @@
   App.esc = (str) => String(str ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  App.fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
 
   App.hexToRgba = (hex, alpha) => {
     if (!hex || typeof hex !== 'string') return '';
@@ -101,7 +102,6 @@
     if (!cycle || cycle.type === 'none') return null;
     const { h, min } = parseTime(cycle.time);
     const p = toKstParts(nowTs);
-
     if (cycle.type === 'daily') {
       const today = kstToUtcMs(p.y, p.m, p.d, h, min);
       return nowTs >= today ? { lastResetTs: today, nextResetTs: today + 86400000 } : { lastResetTs: today - 86400000, nextResetTs: today };
@@ -160,10 +160,25 @@
   App.createDefaultState = () => {
     const now = Date.now();
     return {
-      version: 2,
+      version: 3,
       apiKey: '',
       autoResetPaused: false,
-      theme: { preset: 'bynnDark', isLight: false, colors: App.clone(App.THEME_PRESETS.bynnDark.colors), density: 'normal', fontSize: 13 },
+      memo: '',
+      memoOpen: false,
+      settings: {
+        goldLimitPerChar: 2,
+        enforceGoldLimit: true,
+        cascadeGates: true,
+        showServerFilter: false,
+        selectedServer: 'ALL',
+        dimCompleted: false,
+        hideCompleted: false
+      },
+      theme: {
+        preset: 'bynnDark', isLight: false,
+        colors: App.clone(App.THEME_PRESETS.bynnDark.colors),
+        density: 'normal', fontSize: 13, checkboxSize: 15, classIconSize: 24
+      },
       cycles: [
         { id: 'daily', name: '일일 (06시)', type: 'daily', time: '06:00', lastAppliedAt: now },
         { id: 'weekly', name: '주간 (수 06시)', type: 'weekly', time: '06:00', days: [3], lastAppliedAt: now },
@@ -171,39 +186,38 @@
       ],
       classIcons: buildDefaultIcons(),
       characters: [
-        { id: 'ch_1', name: '아크라시아전사', className: '슬레이어', itemLevel: '1,680.00', server: '루페온', isGold: true, hidden: false },
-        { id: 'ch_2', name: '빛의선율', className: '바드', itemLevel: '1,660.00', server: '루페온', isGold: true, hidden: false },
-        { id: 'ch_3', name: '그림자칼날', className: '소울이터', itemLevel: '1,640.00', server: '루페온', isGold: true, hidden: false }
+        { id: 'ch_1', name: '아크라시아전사', className: '슬레이어', itemLevel: '1,680.00', combatPower: '', server: '루페온', isGold: true, hidden: false, memo: '' },
+        { id: 'ch_2', name: '빛의선율', className: '바드', itemLevel: '1,660.00', combatPower: '', server: '루페온', isGold: true, hidden: false, memo: '' },
+        { id: 'ch_3', name: '그림자칼날', className: '소울이터', itemLevel: '1,640.00', combatPower: '', server: '루페온', isGold: true, hidden: false, memo: '' }
       ],
       boards: [
         {
           id: 'bd_roster_1', title: '원정대 일일 · 주간 숙제', type: 'roster', orientation: 'char-row',
-          color: '', cycleId: 'weekly', collapsed: false, charMeta: {}, rows: [],
+          color: '', cycleId: 'weekly', collapsed: false, showGoldSummary: true, charMeta: {}, rows: [],
           cols: [
-            { id: 'c_chaos', label: '쿠르잔 전선', color: '', cycleId: 'daily', defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'c_guard', label: '가디언 토벌', color: '', cycleId: 'daily', defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'c_una', label: '에포나', color: '', cycleId: 'daily', defaultCell: { type: 'checkbox', count: 3 } },
-            { id: 'c_r1', label: '카제로스 1막', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2 } },
-            { id: 'c_r2', label: '카제로스 2막', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2 } },
-            { id: 'c_r3', label: '카제로스 3막', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 3 } },
+            { id: 'c_chaos', label: '쿠르잔 전선', color: '', cycleId: 'daily', defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_guard', label: '가디언 토벌', color: '', cycleId: 'daily', defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_comp', label: '황금 나침반', color: '', cycleId: 'weekly', defaultCell: { type: 'counter', step: 100, goal: 600, showGauge: true } },
+            { id: 'c_r1', label: '레이드 1', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
+            { id: 'c_r2', label: '레이드 2', color: '', cycleId: 'weekly', defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
             { id: 'c_memo', label: '메모', color: '', cycleId: 'none', defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cells: {}
         },
         {
           id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-row',
-          color: '', cycleId: 'weekly', collapsed: false, charMeta: {},
+          color: '', cycleId: 'weekly', collapsed: false, showGoldSummary: false, charMeta: {},
           rows: [
-            { id: 'r_1', label: '필드보스 / 카오스게이트', color: '', cycleId: 'daily' },
-            { id: 'r_2', label: '혈석 상점 / 도전 콘텐츠', color: '', cycleId: 'weekly' },
-            { id: 'r_3', label: '목표 골드 / 재료 카운트', color: '', cycleId: 'none' }
+            { id: 'r_1', label: '원정대 황금 나침반', color: '', cycleId: 'weekly' },
+            { id: 'r_2', label: '모험가 의뢰', color: '', cycleId: 'weekly' },
+            { id: 'r_3', label: '필드보스 / 카오스게이트', color: '', cycleId: 'daily' }
           ],
           cols: [
             { id: 'cc_1', label: '진행', color: '', cycleId: '', defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'cc_2', label: '수량', color: '', cycleId: '', defaultCell: { type: 'counter', step: 10, goal: 0 } },
+            { id: 'cc_2', label: '점수/수량', color: '', cycleId: '', defaultCell: { type: 'counter', step: 100, goal: 400, showGauge: true } },
             { id: 'cc_3', label: '비고', color: '', cycleId: '', defaultCell: { type: 'text', clearOnReset: false } }
           ],
-          cells: { 'r_1::cc_2': { type: 'empty' }, 'r_3::cc_1': { type: 'empty' }, 'r_3::cc_2': { type: 'counter', value: 0, step: 100, goal: 1000 } }
+          cells: { 'r_1::cc_1': { type: 'empty' }, 'r_3::cc_2': { type: 'empty' } }
         }
       ]
     };
@@ -212,15 +226,18 @@
   App.normalizeState = (raw) => {
     const def = App.createDefaultState();
     const s = Object.assign({}, def, raw || {});
+    s.settings = Object.assign({}, def.settings, raw?.settings || {});
     s.theme = Object.assign({}, def.theme, raw?.theme || {});
     s.theme.colors = Object.assign({}, def.theme.colors, raw?.theme?.colors || {});
     if (!Array.isArray(s.cycles) || !s.cycles.length) s.cycles = def.cycles;
     if (!s.classIcons || typeof s.classIcons !== 'object') s.classIcons = def.classIcons;
     if (!Array.isArray(s.characters)) s.characters = [];
+    s.characters.forEach(c => { if (c.memo === undefined) c.memo = ''; });
     if (!Array.isArray(s.boards)) s.boards = [];
     s.boards.forEach(b => {
       b.cells = b.cells || {}; b.rows = b.rows || []; b.cols = b.cols || [];
       b.charMeta = b.charMeta || {}; b.orientation = b.orientation || 'char-row';
+      if (b.showGoldSummary === undefined) b.showGoldSummary = b.type === 'roster';
     });
     return s;
   };
@@ -240,15 +257,18 @@
   App.state = App.load();
   App.activeCounterKey = null;
 
-  /* Theme & Inheritance Helpers */
+  /* Theme Applicator */
   App.applyTheme = () => {
     const r = document.documentElement;
     const c = App.state.theme.colors;
     const map = {
       '--bg-main': c.bgMain, '--bg-card': c.bgCard, '--bg-elevated': c.bgElevated,
       '--text-main': c.textMain, '--text-muted': c.textMuted, '--border-color': c.border,
-      '--accent': c.accent, '--check-done': c.checkDone, '--check-mid': c.checkMid, '--gold-color': c.gold,
-      '--font-size': `${App.state.theme.fontSize || 13}px`
+      '--accent': c.accent, '--check-done': c.checkDone, '--check-mid': c.checkMid,
+      '--gold-color': c.gold, '--bound-gold-color': c.boundGold || '#c084fc',
+      '--font-size': `${App.state.theme.fontSize || 13}px`,
+      '--cb-size': `${App.state.theme.checkboxSize || 15}px`,
+      '--class-icon-size': `${App.state.theme.classIconSize || 24}px`
     };
     Object.entries(map).forEach(([k, v]) => r.style.setProperty(k, v));
     document.body.classList.remove('density-compact', 'density-normal', 'density-comfortable');
@@ -259,8 +279,18 @@
   App.getCycleById = (id) => App.state.cycles.find(c => c.id === id) || null;
   App.getCellKey = (rId, cId) => `${rId}::${cId}`;
 
+  App.getVisibleCharacters = () => {
+    const showFilter = !!App.state.settings.showServerFilter;
+    const selSrv = App.state.settings.selectedServer || 'ALL';
+    return App.state.characters.filter(c => {
+      if (c.hidden) return false;
+      if (showFilter && selSrv !== 'ALL' && (c.server || '미지정') !== selSrv) return false;
+      return true;
+    });
+  };
+
   App.getBoardAxes = (board) => {
-    const chars = App.state.characters.filter(c => !c.hidden);
+    const chars = App.getVisibleCharacters();
     if (board.type === 'roster') {
       if (board.orientation === 'char-col') {
         return {
@@ -284,11 +314,24 @@
     const count = Math.max(1, Math.min(6, parseInt(own.count ?? tpl.count ?? 1, 10) || 1));
     const checks = Array.isArray(own.checks) ? own.checks.slice(0, count) : [];
     while (checks.length < count) checks.push(0);
+    const bonusChecks = Array.isArray(own.bonusChecks) ? own.bonusChecks.slice(0, count) : [];
+    while (bonusChecks.length < count) bonusChecks.push(0);
+    const restConsumed = Array.isArray(own.restConsumed) ? own.restConsumed.slice(0, count) : [];
+    while (restConsumed.length < count) restConsumed.push(0);
+
     return {
-      key, type, count, checks,
+      key, type, count, checks, bonusChecks, restConsumed,
+      goldTradable: own.goldTradable !== undefined && own.goldTradable !== '' ? own.goldTradable : (tpl.goldTradable || ''),
+      goldBound: own.goldBound !== undefined && own.goldBound !== '' ? own.goldBound : (tpl.goldBound || ''),
+      bonusCost: own.bonusCost !== undefined && own.bonusCost !== '' ? own.bonusCost : (tpl.bonusCost || ''),
       value: Number.isFinite(Number(own.value)) ? Number(own.value) : 0,
       step: Math.max(1, parseInt(own.step ?? tpl.step ?? 1, 10) || 1),
       goal: Math.max(0, parseInt(own.goal ?? tpl.goal ?? 0, 10) || 0),
+      showGauge: own.showGauge !== undefined ? !!own.showGauge : !!tpl.showGauge,
+      rest: Math.max(0, Math.min(200, Number.isFinite(Number(own.rest)) ? Number(own.rest) : 0)),
+      restMax: Math.max(20, parseInt(own.restMax ?? tpl.restMax ?? 100, 10) || 100),
+      restGain: Math.max(0, parseInt(own.restGain ?? tpl.restGain ?? 20, 10) || 20),
+      restCost: Math.max(0, parseInt(own.restCost ?? tpl.restCost ?? 40, 10) || 40),
       text: own.text ?? '',
       clearOnReset: own.clearOnReset !== undefined ? !!own.clearOnReset : (tpl.clearOnReset !== undefined ? !!tpl.clearOnReset : true),
       color: own.color || '',
@@ -308,27 +351,46 @@
 
   App.resetSingleCell = (board, rowObj, colObj) => {
     const cell = App.getResolvedCell(board, rowObj, colObj);
+    if (cell.type === 'rest') {
+      const raw = App.ensureCellObj(board, rowObj.id, colObj.id);
+      const missed = cell.checks.filter(v => v !== 1).length;
+      raw.rest = Math.min(cell.restMax, (cell.rest || 0) + missed * cell.restGain);
+      raw.checks = Array(cell.count).fill(0);
+      raw.restConsumed = Array(cell.count).fill(0);
+      return;
+    }
     const raw = board.cells[cell.key];
     if (!raw) return;
-    if (cell.type === 'checkbox') raw.checks = Array(cell.count).fill(0);
-    else if (cell.type === 'counter') raw.value = 0;
-    else if (cell.type === 'text' && cell.clearOnReset) raw.text = '';
+    if (cell.type === 'checkbox') {
+      raw.checks = Array(cell.count).fill(0);
+      raw.bonusChecks = Array(cell.count).fill(0);
+    } else if (cell.type === 'counter') {
+      raw.value = 0;
+    } else if (cell.type === 'text' && cell.clearOnReset) {
+      raw.text = '';
+    }
   };
 
   App.applyResetForCycle = (cycleId, isManual = false) => {
+    // 서버 필터와 무관하게 전체 캐릭터 대상으로 리셋
+    const prevSel = App.state.settings.selectedServer;
+    App.state.settings.selectedServer = 'ALL';
     App.state.boards.forEach(board => {
       const { rows, cols } = App.getBoardAxes(board);
       rows.forEach(r => cols.forEach(c => {
         const cell = App.getResolvedCell(board, r, c);
-        if (App.getEffectiveCycleId(board, r, c, cell) === cycleId && board.cells[cell.key]) {
-          App.resetSingleCell(board, r, c);
+        if (App.getEffectiveCycleId(board, r, c, cell) === cycleId) {
+          if (cell.type === 'rest' || board.cells[cell.key]) {
+            App.resetSingleCell(board, r, c);
+          }
         }
       }));
     });
+    App.state.settings.selectedServer = prevSel;
     const cyc = App.getCycleById(cycleId);
     if (cyc) cyc.lastAppliedAt = Date.now();
     App.save();
-    App.renderBoards?.();
+    App.renderAll?.();
     if (isManual) App.toast(`"${cyc?.name || cycleId}" 주기 숙제를 리셋했습니다.`);
   };
 

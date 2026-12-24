@@ -6,6 +6,7 @@
   <title>LOA Custom To-Do | 로스트아크 커스텀 숙제 관리</title>
   <link rel="stylesheet" href="style.css" />
   <script defer src="js/core.js"></script>
+  <script defer src="js/gold-memo.js"></script>
   <script defer src="js/render.js"></script>
   <script defer src="js/menu-board.js"></script>
   <script defer src="js/menu-roster.js"></script>
@@ -27,6 +28,7 @@
         <button class="btn btn-primary" data-action="open-add-board">+ 표 추가</button>
         <button class="btn" data-action="open-roster">원정대 / API</button>
         <button class="btn" id="btn-sync-level" data-action="sync-levels">↻ 레벨 동기화</button>
+        <button class="btn" data-action="toggle-memo-panel" id="btn-memo-toggle">📝 메모장</button>
         <button class="btn" data-action="open-cycles">⏱ 리셋 주기</button>
         <button class="btn" data-action="open-icons">🛡 직업 아이콘</button>
         <button class="btn" data-action="open-theme">🎨 테마 / 밀도</button>
@@ -36,12 +38,20 @@
     <div class="topbar-row">
       <div class="timer-bar" id="timer-bar"></div>
     </div>
+    <div class="topbar-row" id="gold-bar-row">
+      <div class="gold-bar" id="gold-bar"></div>
+    </div>
+    <div class="topbar-row" id="server-filter-row" style="display:none;">
+      <div class="server-filter-bar" id="server-filter-bar"></div>
+    </div>
   </header>
+
+  <section class="memo-panel-wrap" id="memo-panel-wrap" style="display:none;"></section>
 
   <main class="main" id="boards-container"></main>
 
   <footer class="footer-help">
-    💡 <b>클릭</b>: 완료(✓) · <b>Alt+클릭 / 우클릭</b>: 중간 표시(-) · <b>카운터 클릭 후 휠</b>: 증감 · <b>표/행/열/셀 우클릭</b>: 개별 커스텀
+    💡 <b>클릭</b>: 완료(✓) · <b>Alt+클릭 / 우클릭</b>: 중간 표시(-) · <b>더</b> 버튼: 더보기 비용 차감 · <b>카운터 클릭 후 휠</b>: 증감 · <b>행/열 더블클릭</b>: 일괄 체크 · <b>우클릭</b>: 개별 커스텀
   </footer>
 
   <div class="ctx-menu" id="ctx-menu"></div>

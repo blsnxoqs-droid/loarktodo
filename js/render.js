@@ -44,10 +44,13 @@
     return `<span class="class-icon-box ${cls}" ${titleAttr}>${inner}</span>`;
   };
 
-function renderCharBadge(char, centered = false) {
+  function renderCharBadge(char, centered = false) {
     const star = char.isGold ? `<span class="gold-star" title="골드 획득 캐릭터">★</span>` : '';
     const lvlHtml = char.itemLevel ? `<div class="char-sub">Lv.${App.esc(char.itemLevel)}</div>` : '';
     const cpHtml = char.combatPower ? `<div class="char-sub combat-power" title="전투력">⚔ ${App.esc(char.combatPower)}</div>` : '';
+    const memoHtml = char.memo
+      ? `<div class="char-memo-tag" data-action="edit-char-memo" data-char-id="${App.esc(char.id)}" title="${App.esc(char.memo)}">📝 ${App.esc(char.memo)}</div>`
+      : '';
 
     return `
       <div class="char-badge ${centered ? 'is-center' : ''}">
@@ -58,23 +61,57 @@ function renderCharBadge(char, centered = false) {
         </div>
         ${lvlHtml}
         ${cpHtml}
+        ${memoHtml}
       </div>
     `;
+  }
+
+  function renderCheckboxButtons(boardId, rowId, colId, cell) {
+    return cell.checks.map((st, idx) => {
+      const cls = st === 1 ? 'state-done' : st === 2 ? 'state-mid' : '';
+      const svg = st === 1
+        ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>`
+        : st === 2
+        ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>` : '';
+      return `<button class="cb-btn ${cls}" data-action="toggle-cb" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowId)}" data-col-id="${App.esc(colId)}" data-idx="${idx}" title="클릭: 완료(✓) / Alt+클릭: 중간 표시(-)">${svg}</button>`;
+    }).join('');
   }
 
   function renderCellInner(boardId, rowObj, colObj, cell) {
     if (cell.type === 'empty') return `<span style="opacity:.2;">·</span>`;
 
     if (cell.type === 'checkbox') {
-      const btns = cell.checks.map((st, idx) => {
-        const cls = st === 1 ? 'state-done' : st === 2 ? 'state-mid' : '';
-        const svg = st === 1
-          ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>`
-          : st === 2
-          ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>` : '';
-        return `<button class="cb-btn ${cls}" data-action="toggle-cb" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" data-idx="${idx}" title="클릭: 완료(✓) / Alt+클릭: 중간 표시(-)">${svg}</button>`;
+      const cbHtml = `<div class="cb-group">${renderCheckboxButtons(boardId, rowObj.id, colObj.id, cell)}</div>`;
+      const costs = App.parseGateNumbers(cell.bonusCost, cell.count);
+      const hasBonus = costs.some(v => v > 0);
+      if (!hasBonus) return cbHtml;
+
+      const bonusBtns = costs.map((cost, idx) => {
+        if (cost <= 0) return `<span style="display:inline-block;width:var(--cb-size);"></span>`;
+        const active = cell.bonusChecks?.[idx] === 1;
+        return `<button class="bonus-btn ${active ? 'active' : ''}" data-action="toggle-bonus" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" data-idx="${idx}" title="${idx + 1}관문 더보기 (-${App.fmtNum(cost)} G)">더</button>`;
       }).join('');
-      return `<div class="cb-group">${btns}</div>`;
+
+      return `<div class="cb-cell-stack">${cbHtml}<div class="bonus-group">${bonusBtns}</div></div>`;
+    }
+
+    if (cell.type === 'rest') {
+      const segCount = Math.min(10, Math.max(1, Math.round(cell.restMax / 20)));
+      const segUnit = cell.restMax / segCount;
+      const segs = [];
+      for (let i = 0; i < segCount; i++) {
+        const fill = Math.max(0, Math.min(100, ((cell.rest - i * segUnit) / segUnit) * 100));
+        segs.push(`<span class="rest-seg"><span class="rest-seg-fill" style="display:block;width:${fill}%;"></span></span>`);
+      }
+      return `
+        <div class="rest-cell">
+          <div class="cb-group">${renderCheckboxButtons(boardId, rowObj.id, colObj.id, cell)}</div>
+          <div class="rest-bar-wrap" data-action="edit-rest" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="휴식 게이지 ${cell.rest}/${cell.restMax} (클릭하여 직접 수정)">
+            <span class="rest-bars">${segs.join('')}</span>
+            <span class="rest-num">${cell.rest}</span>
+          </div>
+        </div>
+      `;
     }
 
     if (cell.type === 'counter') {
@@ -82,11 +119,28 @@ function renderCharBadge(char, centered = false) {
       const isActive = App.activeCounterKey === cKey;
       const met = cell.goal > 0 && cell.value >= cell.goal;
       const valText = cell.goal > 0 ? `${cell.value}/${cell.goal}` : `${cell.value}`;
+
+      let gaugeHtml = '';
+      if (cell.showGauge && cell.goal > 0) {
+        const rawBlocks = Math.ceil(cell.goal / Math.max(1, cell.step));
+        const blocks = Math.min(10, Math.max(1, rawBlocks));
+        const unit = cell.goal / blocks;
+        const bList = [];
+        for (let i = 0; i < blocks; i++) {
+          const pct = Math.max(0, Math.min(100, ((cell.value - i * unit) / unit) * 100));
+          bList.push(`<span class="seg-block ${pct >= 100 ? 'full' : ''}"><span class="seg-block-fill" style="display:block;width:${pct}%;"></span></span>`);
+        }
+        gaugeHtml = `<div class="seg-gauge">${bList.join('')}</div>`;
+      }
+
       return `
-        <div class="counter-wrap ${isActive ? 'active' : ''}" data-action="activate-counter" data-counter-key="${App.esc(cKey)}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="클릭 후 마우스 휠로 ±${cell.step} 증감">
-          <button class="counter-btn" data-action="step-counter" data-delta="${-cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
-          <span class="counter-val ${met ? 'goal-met' : ''}">${App.esc(valText)}</span>
-          <button class="counter-btn" data-action="step-counter" data-delta="${cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
+        <div class="counter-stack">
+          <div class="counter-wrap ${isActive ? 'active' : ''}" data-action="activate-counter" data-counter-key="${App.esc(cKey)}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="클릭 후 마우스 휠로 ±${cell.step} 증감">
+            <button class="counter-btn" data-action="step-counter" data-delta="${-cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
+            <span class="counter-val ${met ? 'goal-met' : ''}">${App.esc(valText)}</span>
+            <button class="counter-btn" data-action="step-counter" data-delta="${cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
+          </div>
+          ${gaugeHtml}
         </div>
       `;
     }
@@ -97,48 +151,129 @@ function renderCharBadge(char, centered = false) {
     return '';
   }
 
+  function isCharCompleted(board, chAxis, taskAxes) {
+    let hasCheckable = false;
+    for (const tAxis of taskAxes) {
+      const r = board.orientation === 'char-col' ? tAxis : chAxis;
+      const c = board.orientation === 'char-col' ? chAxis : tAxis;
+      const cell = App.getResolvedCell(board, r, c);
+      if (cell.type === 'checkbox' || cell.type === 'rest') {
+        hasCheckable = true;
+        if (cell.checks.some(v => v === 0)) return false;
+      }
+    }
+    return hasCheckable;
+  }
+
+  function formatCharGoldHtml(info) {
+    if (!info || info.goldTaskCount === 0) return `<span style="opacity:.35;">-</span>`;
+    const badge = `<span class="raid-limit-badge ${info.overLimit ? 'over' : ''}" title="골드 레이드 체크 수 / 제한">${info.checkedCount}/${info.limit}</span>`;
+    const parts = [];
+    if (info.planned.tradable !== 0 || info.earned.tradable !== 0) {
+      parts.push(`<span class="gold-tradable">${App.fmtNum(info.earned.tradable)}</span><span class="gold-sub">/${App.fmtNum(info.planned.tradable)}</span>`);
+    }
+    if (info.planned.bound !== 0 || info.earned.bound !== 0) {
+      parts.push(`<span class="gold-bound">${App.fmtNum(info.earned.bound)}</span><span class="gold-sub">/${App.fmtNum(info.planned.bound)}</span>`);
+    }
+    const tot = `<div><b>${App.fmtNum(info.earned.total)}G</b> ${badge}</div>`;
+    const sub = parts.length ? `<div style="font-size:0.88em;">${parts.join(' · ')}</div>` : '';
+    return tot + sub;
+  }
+
+  function getHeaderGoldPill(axisObj) {
+    const def = axisObj.defaultCell;
+    if (!def || def.type !== 'checkbox') return '';
+    const cnt = def.count || 1;
+    const tSum = App.parseGateNumbers(def.goldTradable, cnt).reduce((a, b) => a + b, 0);
+    const bSum = App.parseGateNumbers(def.goldBound, cnt).reduce((a, b) => a + b, 0);
+    if (tSum <= 0 && bSum <= 0) return '';
+    const pieces = [];
+    if (tSum > 0) pieces.push(`<span class="gold-pill">${App.fmtNum(tSum)}G</span>`);
+    if (bSum > 0) pieces.push(`<span class="gold-pill" style="color:var(--bound-gold-color);">귀${App.fmtNum(bSum)}</span>`);
+    return `<div>${pieces.join(' ')}</div>`;
+  }
+
   function renderBoardCard(board) {
-    const { rows, cols } = App.getBoardAxes(board);
+    const axes = App.getBoardAxes(board);
+    let { rows, cols } = axes;
+    const st = App.state.settings;
+    const doneCharIds = new Set();
+
+    if (board.type === 'roster') {
+      const charList = board.orientation === 'char-col' ? cols : rows;
+      const taskList = board.orientation === 'char-col' ? rows : cols;
+      charList.forEach(ch => {
+        if (isCharCompleted(board, ch, taskList)) doneCharIds.add(ch.id);
+      });
+      if (st.hideCompleted) {
+        if (board.orientation === 'char-col') cols = cols.filter(c => !doneCharIds.has(c.id));
+        else rows = rows.filter(r => !doneCharIds.has(r.id));
+      }
+    }
+
     const boardCycle = App.getCycleById(board.cycleId || 'none');
     const borderTop = board.color ? `border-top:3px solid ${App.esc(board.color)};` : '';
+    const goldData = board.showGoldSummary ? App.calcBoardGold(board) : null;
+    const showCharGoldCol = board.type === 'roster' && board.orientation === 'char-row' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
+    const showCharGoldRow = board.type === 'roster' && board.orientation === 'char-col' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
 
     let bodyHtml = '';
     if (!board.collapsed) {
       if (!rows.length && !cols.length) {
-        bodyHtml = `<div style="padding:20px;text-align:center;color:var(--text-muted);">행과 열을 추가해 표를 구성해 보세요.</div>`;
+        bodyHtml = `<div style="padding:20px;text-align:center;color:var(--text-muted);">표시할 항목이 없습니다.</div>`;
       } else {
         const ths = cols.map(col => {
           const cyc = col.cycleId ? App.getCycleById(col.cycleId) : null;
           const bg = col.color ? `background:${App.hexToRgba(col.color, 0.22)};` : '';
+          const dim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
           const inner = col.isChar
             ? renderCharBadge(col.char, true)
-            : `<div class="col-header-inner"><div class="col-header-top"><span>${App.esc(col.label)}</span><button class="header-gear" data-action="open-col-modal" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="열 설정">⚙</button></div>${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}</div>`;
-          return `<th style="${bg}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}">${inner}</th>`;
+            : `<div class="col-header-inner">
+                <div class="col-header-top">
+                  <span>${App.esc(col.label)}</span>
+                  <button class="header-gear" data-action="open-col-modal" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="열 설정">⚙</button>
+                </div>
+                ${getHeaderGoldPill(col)}
+                ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
+              </div>`;
+          return `<th class="${dim}" style="${bg}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}">${inner}</th>`;
         }).join('');
+
+        const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
 
         const trs = rows.map(row => {
           const cyc = row.cycleId ? App.getCycleById(row.cycleId) : null;
           const bg = row.color ? `background:${App.hexToRgba(row.color, 0.22)};` : '';
+          const rowDim = st.dimCompleted && row.isChar && doneCharIds.has(row.id) ? 'char-dimmed' : '';
           const rh = row.isChar
             ? `<div class="header-inner">${renderCharBadge(row.char, false)}<button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`
-            : `<div class="header-inner"><div><div>${App.esc(row.label)}</div>${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
+            : `<div class="header-inner"><div><div>${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
 
           const tds = cols.map(col => {
             const cell = App.getResolvedCell(board, row, col);
             const effColor = App.getEffectiveColor(board, row, col, cell);
             const cbg = effColor ? `background:${App.hexToRgba(effColor, 0.16)};` : '';
-            return `<td class="todo-cell" style="${cbg}" data-ctx="cell" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
+            const colDim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
+            return `<td class="todo-cell ${colDim}" style="${cbg}" data-ctx="cell" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
           }).join('');
 
-          return `<tr><th class="row-header" style="${bg}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}">${rh}</th>${tds}</tr>`;
+          const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
+          return `<tr class="${rowDim}"><th class="row-header" style="${bg}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}">${rh}</th>${tds}${goldTd}</tr>`;
         }).join('');
 
-        bodyHtml = `<div class="table-wrap"><table class="todo-table"><thead><tr><th class="corner-cell"></th>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+        const goldFooterRow = showCharGoldRow
+          ? `<tr><th class="row-header">골드 합계</th>${cols.map(c => `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[c.id])}</td>`).join('')}</tr>`
+          : '';
+
+        bodyHtml = `<div class="table-wrap"><table class="todo-table"><thead><tr><th class="corner-cell"></th>${ths}${goldColHeader}</tr></thead><tbody>${trs}${goldFooterRow}</tbody></table></div>`;
       }
     }
 
     const canAddRow = board.type === 'custom' || (board.type === 'roster' && board.orientation === 'char-col');
     const canAddCol = board.type === 'custom' || (board.type === 'roster' && board.orientation === 'char-row');
+    const boardGoldTag = goldData && (goldData.planned.total !== 0 || goldData.earned.total !== 0)
+      ? `<span class="board-meta-tag" title="이 표의 거래 / 귀속 / 합계 골드">💰 <b style="color:var(--gold-color);">${App.fmtNum(goldData.earned.tradable)}</b> + <b style="color:var(--bound-gold-color);">${App.fmtNum(goldData.earned.bound)}</b> = <b>${App.fmtNum(goldData.earned.total)}G</b></span>`
+      : '';
 
     return `
       <section class="board-card" data-board-id="${App.esc(board.id)}" style="${borderTop}">
@@ -148,6 +283,7 @@ function renderCharBadge(char, centered = false) {
             <h2 class="board-title">${App.esc(board.title)}</h2>
             <span class="board-meta-tag">${board.type === 'roster' ? '원정대 연동' : '자유 표'}</span>
             ${boardCycle ? `<span class="board-meta-tag">기본: ${App.esc(boardCycle.name)}</span>` : ''}
+            ${boardGoldTag}
           </div>
           <div class="board-actions">
             ${canAddRow ? `<button class="btn btn-sm" data-action="quick-add-row" data-board-id="${App.esc(board.id)}">+ 행</button>` : ''}
@@ -210,6 +346,14 @@ function renderCharBadge(char, centered = false) {
     }
     container.innerHTML = App.state.boards.map(renderBoardCard).join('');
     bindBoardDrag();
+  };
+
+  App.renderAll = () => {
+    App.renderTimers();
+    App.renderGoldBar?.();
+    App.renderServerFilterBar?.();
+    App.renderMemoPanel?.();
+    App.renderBoards();
   };
 
   App.refreshCell = (boardId, rowId, colId) => {
