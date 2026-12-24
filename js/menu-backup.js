@@ -3,9 +3,18 @@
 
   const App = window.App;
 
+  function syncAfterReplace() {
+    App.save();
+    App.applyTheme();
+    App.renderAll();
+    const memoArea = document.getElementById('global-memo-area');
+    if (memoArea) memoArea.value = App.state.memo || '';
+    App.closeModal();
+  }
+
   App.openBackupModal = () => {
     const bodyHtml = `
-      <div style="padding:12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-elevated);display:flex;flex-direction:column;gap:10px;">
+      <div class="sub-box">
         <h4 style="margin:0;">📤 데이터 내보내기 (JSON 백업)</h4>
         <div style="font-size:0.86em;color:var(--text-muted);">모든 표, 숙제 상태, 원정대 목록, 커스텀 리셋 주기, 테마, 직접 추가한 직업 아이콘(Base64 포함)이 저장됩니다.</div>
         <label class="check-label">
@@ -26,7 +35,7 @@
         </div>
         <div class="field">
           <label>또는 JSON 텍스트 직접 붙여넣기</label>
-          <textarea class="textarea" id="bk_text" placeholder='{"version":2, ...}'></textarea>
+          <textarea class="textarea" id="bk_text" placeholder='{"version":3, ...}'></textarea>
         </div>
         <div>
           <button type="button" class="btn btn-primary" id="bk_restore">복원 실행</button>
@@ -54,8 +63,7 @@
         };
 
         body.querySelector('#bk_download').addEventListener('click', () => {
-          const json = makePayload();
-          const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+          const blob = new Blob([makePayload()], { type: 'application/json;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           const d = new Date();
@@ -95,11 +103,7 @@
             const prevKey = App.state.apiKey;
             App.state = App.normalizeState(parsed);
             if (!App.state.apiKey && prevKey) App.state.apiKey = prevKey;
-            App.save();
-            App.applyTheme();
-            App.renderTimers();
-            App.renderBoards();
-            App.closeModal();
+            syncAfterReplace();
             App.toast('백업 데이터를 성공적으로 복원했습니다.');
           } catch (err) {
             App.toast(err.message || 'JSON 파싱에 실패했습니다.', true);
@@ -109,11 +113,7 @@
         body.querySelector('#bk_wipe').addEventListener('click', () => {
           if (!confirm('정말로 모든 데이터를 초기 샘플 상태로 되돌리시겠습니까? (복구 불가)')) return;
           App.state = App.createDefaultState();
-          App.save();
-          App.applyTheme();
-          App.renderTimers();
-          App.renderBoards();
-          App.closeModal();
+          syncAfterReplace();
           App.toast('초기 상태로 되돌렸습니다.');
         });
       }

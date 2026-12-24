@@ -168,9 +168,7 @@
         footer.querySelector('#gl_save').addEventListener('click', () => {
           st.enforceGoldLimit = body.querySelector('#gl_enforce').checked;
           st.goldLimitPerChar = Math.max(1, Math.min(10, parseInt(body.querySelector('#gl_num').value, 10) || 2));
-          App.save();
-          App.renderAll();
-          App.closeModal();
+          App.save(); App.renderAll(); App.closeModal();
         });
       }
     });
@@ -196,17 +194,16 @@
     else if (act === 'open-cycles') App.openCyclesModal?.();
     else if (act === 'open-icons') App.openIconsModal?.();
     else if (act === 'open-theme') App.openThemeModal?.();
+    else if (act === 'open-cloud') App.openCloudModal?.();
     else if (act === 'open-backup') App.openBackupModal?.();
 
     else if (act === 'toggle-memo-panel') {
       App.state.memoOpen = !App.state.memoOpen;
-      App.save();
-      App.renderMemoPanel?.();
+      App.save(); App.renderMemoPanel?.();
     }
     else if (act === 'toggle-cascade') {
       App.state.settings.cascadeGates = !App.state.settings.cascadeGates;
-      App.save();
-      App.renderGoldBar?.();
+      App.save(); App.renderGoldBar?.();
       App.toast(`관문 연동 체크: ${App.state.settings.cascadeGates ? 'ON' : 'OFF'}`);
     }
     else if (act === 'config-gold-limit') openGoldLimitModal();
@@ -263,7 +260,7 @@
       if (!b) return;
       const name = prompt('추가할 행 이름:', `항목 ${b.rows.length + 1}`);
       if (!name || !name.trim()) return;
-      b.rows.push({ id: App.uid('r'), label: name.trim(), color: '', cycleId: '', defaultCell: { type: 'checkbox', count: 1 } });
+      b.rows.push({ id: App.uid('r'), label: name.trim(), color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } });
       App.save(); App.renderAll();
     }
     else if (act === 'quick-add-col') {
@@ -271,7 +268,7 @@
       if (!b) return;
       const name = prompt('추가할 열(숙제) 이름:', `숙제 ${b.cols.length + 1}`);
       if (!name || !name.trim()) return;
-      b.cols.push({ id: App.uid('c'), label: name.trim(), color: '', cycleId: '', defaultCell: { type: 'checkbox', count: 1 } });
+      b.cols.push({ id: App.uid('c'), label: name.trim(), color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } });
       App.save(); App.renderAll();
     }
     else if (act === 'toggle-cb') {
@@ -289,9 +286,9 @@
     }
   });
 
-  /* Double-Click Row / Col Header to Bulk Toggle */
+  /* Double-Click Row / Col Header to Bulk Toggle (Ignoring Resizers & Buttons) */
   document.addEventListener('dblclick', (e) => {
-    if (e.target.closest('button') || e.target.closest('.char-memo-tag')) return;
+    if (e.target.closest('button, .char-memo-tag, .col-resizer, .row-resizer')) return;
     const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
     if (!header) return;
     window.getSelection()?.removeAllRanges();
@@ -348,7 +345,7 @@
         { label: '✓ 표 전체 체크박스 완료', onClick: () => bulkSetCheckboxes(boardId, 'board', null, 1) },
         { label: '↺ 표 전체 체크박스 해제', onClick: () => bulkSetCheckboxes(boardId, 'board', null, 0) },
         { sep: true },
-        { label: '⚙ 표 설정 (제목/색상/주기/골드합계)', onClick: () => App.openBoardModal?.(boardId) }
+        { label: '⚙ 표 설정 (고정폭/색상/주기/골드)', onClick: () => App.openBoardModal?.(boardId) }
       ]);
     } else if (kind === 'row' || kind === 'col') {
       const id = kind === 'row' ? target.dataset.rowId : target.dataset.colId;
@@ -364,7 +361,7 @@
       if (item?.isChar) {
         items.push({ label: '📝 캐릭터 메모 편집', onClick: () => editCharMemo(item.char.id) });
       }
-      items.push({ label: `⚙ ${kind === 'row' ? '행' : '열'} 설정 (골드/더보기/색상/주기)`, onClick: () => App.openAxisModal?.(boardId, kind, id) });
+      items.push({ label: `⚙ ${kind === 'row' ? '행' : '열'} 설정 (크기/색상/골드/주기)`, onClick: () => App.openAxisModal?.(boardId, kind, id) });
       App.openContextMenu(e.clientX, e.clientY, items);
     } else if (kind === 'cell') {
       const { rowId, colId } = target.dataset;
@@ -400,7 +397,7 @@
         });
         items.push({ sep: true });
       }
-      items.push({ label: '⚙ 개별 셀 설정 (골드/더보기/휴게/색상)', onClick: () => App.openCellModal?.(boardId, rowId, colId) });
+      items.push({ label: '⚙ 개별 셀 설정 (골드/더보기/색상)', onClick: () => App.openCellModal?.(boardId, rowId, colId) });
       App.openContextMenu(e.clientX, e.clientY, items);
     }
   });
@@ -413,6 +410,7 @@
   App.applyTheme();
   App.checkAutoResets();
   App.renderAll();
+  App.initCloudSync?.();
 
   setInterval(() => {
     App.renderTimers();

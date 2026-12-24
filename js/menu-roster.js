@@ -87,6 +87,7 @@
   };
 
   App.openRosterModal = () => {
+    let dragCharId = null;
     const classOptions = Object.keys(App.state.classIcons).sort()
       .map(n => `<option value="${App.esc(n)}"></option>`).join('');
 
@@ -95,8 +96,9 @@
         return `<div style="padding:14px;text-align:center;color:var(--text-muted);">등록된 캐릭터가 없습니다.</div>`;
       }
       return App.state.characters.map((ch, idx) => `
-        <div class="list-row">
+        <div class="list-row" draggable="true" data-char-id="${App.esc(ch.id)}" style="cursor:grab;">
           <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px;">
+            <span class="drag-handle" title="드래그하여 순서 변경">⋮⋮</span>
             ${App.renderClassIcon(ch.className)}
             <div>
               <div style="font-weight:700;">${ch.isGold ? '<span class="gold-star">★</span> ' : ''}${App.esc(ch.name)}</div>
@@ -108,8 +110,6 @@
           <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm" data-rm="gold" data-idx="${idx}" title="★: 거래+귀속 / ☆: 전액 귀속 전환">${ch.isGold ? '★ 골드' : '☆ 귀속'}</button>
             <button type="button" class="btn btn-sm" data-rm="hide" data-idx="${idx}">${ch.hidden ? '숨김됨' : '표시'}</button>
-            <button type="button" class="btn btn-sm btn-icon" data-rm="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>▲</button>
-            <button type="button" class="btn btn-sm btn-icon" data-rm="down" data-idx="${idx}" ${idx === App.state.characters.length - 1 ? 'disabled' : ''}>▼</button>
             <button type="button" class="btn btn-sm btn-icon" data-rm="edit" data-idx="${idx}" title="수정">✎</button>
             <button type="button" class="btn btn-sm btn-danger btn-icon" data-rm="del" data-idx="${idx}" title="삭제">✕</button>
           </div>
@@ -163,7 +163,7 @@
       </div>
 
       <div class="field">
-        <label id="rm_count_label">등록된 원정대 (${App.state.characters.length}명 · ★ 6캐릭 지정, ☆는 전액 귀속 골드 처리)</label>
+        <label id="rm_count_label">등록된 원정대 (${App.state.characters.length}명 · 드래그로 순서 이동 · ★ 6캐릭 지정, ☆는 전액 귀속 골드)</label>
         <div class="list-box" id="rm_list">${buildList()}</div>
       </div>
     `;
@@ -181,9 +181,46 @@
 
         const refresh = () => {
           listEl.innerHTML = buildList();
-          countEl.textContent = `등록된 원정대 (${App.state.characters.length}명 · ★ 6캐릭 지정, ☆는 전액 귀속 골드 처리)`;
+          countEl.textContent = `등록된 원정대 (${App.state.characters.length}명 · 드래그로 순서 이동 · ★ 6캐릭 지정, ☆는 전액 귀속 골드)`;
           App.save(); App.renderAll();
         };
+
+        // 원정대 목록 드래그 앤 드롭 (이벤트 위임)
+        listEl.addEventListener('dragstart', e => {
+          const row = e.target.closest('.list-row[data-char-id]');
+          if (!row || e.target.closest('button')) { e.preventDefault(); return; }
+          dragCharId = row.dataset.charId;
+          row.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', dragCharId);
+        });
+        listEl.addEventListener('dragend', () => {
+          dragCharId = null;
+          listEl.querySelectorAll('.dragging, .drop-row-before, .drop-row-after')
+            .forEach(el => el.classList.remove('dragging', 'drop-row-before', 'drop-row-after'));
+        });
+        listEl.addEventListener('dragover', e => {
+          const row = e.target.closest('.list-row[data-char-id]');
+          if (!row || !dragCharId || row.dataset.charId === dragCharId) return;
+          e.preventDefault();
+          listEl.querySelectorAll('.drop-row-before, .drop-row-after').forEach(el => {
+            if (el !== row) el.classList.remove('drop-row-before', 'drop-row-after');
+          });
+          const rect = row.getBoundingClientRect();
+          const after = e.clientY > rect.top + rect.height / 2;
+          row.classList.toggle('drop-row-before', !after);
+          row.classList.toggle('drop-row-after', after);
+        });
+        listEl.addEventListener('drop', e => {
+          const row = e.target.closest('.list-row[data-char-id]');
+          if (!row || !dragCharId || row.dataset.charId === dragCharId) return;
+          e.preventDefault();
+          const rect = row.getBoundingClientRect();
+          const after = e.clientY > rect.top + rect.height / 2;
+          if (App.moveItemById(App.state.characters, dragCharId, row.dataset.charId, after)) {
+            refresh();
+          }
+        });
 
         body.querySelector('#rm_toggle_key').addEventListener('click', e => {
           keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
@@ -292,13 +329,7 @@
 
           if (act === 'gold') { ch.isGold = !ch.isGold; refresh(); }
           else if (act === 'hide') { ch.hidden = !ch.hidden; refresh(); }
-          else if (act === 'up' && idx > 0) {
-            [App.state.characters[idx - 1], App.state.characters[idx]] = [App.state.characters[idx], App.state.characters[idx - 1]];
-            refresh();
-          } else if (act === 'down' && idx < App.state.characters.length - 1) {
-            [App.state.characters[idx + 1], App.state.characters[idx]] = [App.state.characters[idx], App.state.characters[idx + 1]];
-            refresh();
-          } else if (act === 'del') {
+          else if (act === 'del') {
             if (!confirm(`"${ch.name}" 캐릭터를 삭제하시겠습니까?`)) return;
             App.state.characters.splice(idx, 1); refresh();
           } else if (act === 'edit') {

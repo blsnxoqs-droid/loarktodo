@@ -2,7 +2,7 @@
   'use strict';
 
   const App = window.App;
-  let dragBoardId = null;
+  let dragState = { kind: null, boardId: null, id: null };
 
   App.renderTimers = () => {
     const bar = document.getElementById('timer-bar');
@@ -83,15 +83,13 @@
     if (cell.type === 'checkbox') {
       const cbHtml = `<div class="cb-group">${renderCheckboxButtons(boardId, rowObj.id, colObj.id, cell)}</div>`;
       const costs = App.parseGateNumbers(cell.bonusCost, cell.count);
-      const hasBonus = costs.some(v => v > 0);
-      if (!hasBonus) return cbHtml;
+      if (!costs.some(v => v > 0)) return cbHtml;
 
       const bonusBtns = costs.map((cost, idx) => {
         if (cost <= 0) return `<span style="display:inline-block;width:var(--cb-size);"></span>`;
         const active = cell.bonusChecks?.[idx] === 1;
         return `<button class="bonus-btn ${active ? 'active' : ''}" data-action="toggle-bonus" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" data-idx="${idx}" title="${idx + 1}관문 더보기 (-${App.fmtNum(cost)} G)">더</button>`;
       }).join('');
-
       return `<div class="cb-cell-stack">${cbHtml}<div class="bonus-group">${bonusBtns}</div></div>`;
     }
 
@@ -106,7 +104,7 @@
       return `
         <div class="rest-cell">
           <div class="cb-group">${renderCheckboxButtons(boardId, rowObj.id, colObj.id, cell)}</div>
-          <div class="rest-bar-wrap" data-action="edit-rest" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="휴식 게이지 ${cell.rest}/${cell.restMax} (클릭하여 직접 수정)">
+          <div class="rest-bar-wrap" data-action="edit-rest" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="휴식 게이지 ${cell.rest}/${cell.restMax} (클릭하여 수정)">
             <span class="rest-bars">${segs.join('')}</span>
             <span class="rest-num">${cell.rest}</span>
           </div>
@@ -122,8 +120,7 @@
 
       let gaugeHtml = '';
       if (cell.showGauge && cell.goal > 0) {
-        const rawBlocks = Math.ceil(cell.goal / Math.max(1, cell.step));
-        const blocks = Math.min(10, Math.max(1, rawBlocks));
+        const blocks = Math.min(10, Math.max(1, Math.ceil(cell.goal / Math.max(1, cell.step))));
         const unit = cell.goal / blocks;
         const bList = [];
         for (let i = 0; i < blocks; i++) {
@@ -168,16 +165,14 @@
   function formatCharGoldHtml(info) {
     if (!info || info.goldTaskCount === 0) return `<span style="opacity:.35;">-</span>`;
     const badge = `<span class="raid-limit-badge ${info.overLimit ? 'over' : ''}" title="골드 레이드 체크 수 / 제한">${info.checkedCount}/${info.limit}</span>`;
-    const parts = [];
+    const lines = [`<div><b>${App.fmtNum(info.earned.total)}G</b> ${badge}</div>`];
     if (info.planned.tradable !== 0 || info.earned.tradable !== 0) {
-      parts.push(`<span class="gold-tradable">${App.fmtNum(info.earned.tradable)}</span><span class="gold-sub">/${App.fmtNum(info.planned.tradable)}</span>`);
+      lines.push(`<div><span class="gold-tradable">${App.fmtNum(info.earned.tradable)}</span><span class="gold-sub">/${App.fmtNum(info.planned.tradable)}</span></div>`);
     }
     if (info.planned.bound !== 0 || info.earned.bound !== 0) {
-      parts.push(`<span class="gold-bound">${App.fmtNum(info.earned.bound)}</span><span class="gold-sub">/${App.fmtNum(info.planned.bound)}</span>`);
+      lines.push(`<div><span class="gold-bound">${App.fmtNum(info.earned.bound)}</span><span class="gold-sub">/${App.fmtNum(info.planned.bound)}</span></div>`);
     }
-    const tot = `<div><b>${App.fmtNum(info.earned.total)}G</b> ${badge}</div>`;
-    const sub = parts.length ? `<div style="font-size:0.88em;">${parts.join(' · ')}</div>` : '';
-    return tot + sub;
+    return lines.join('');
   }
 
   function getHeaderGoldPill(axisObj) {
@@ -202,9 +197,7 @@
     if (board.type === 'roster') {
       const charList = board.orientation === 'char-col' ? cols : rows;
       const taskList = board.orientation === 'char-col' ? rows : cols;
-      charList.forEach(ch => {
-        if (isCharCompleted(board, ch, taskList)) doneCharIds.add(ch.id);
-      });
+      charList.forEach(ch => { if (isCharCompleted(board, ch, taskList)) doneCharIds.add(ch.id); });
       if (st.hideCompleted) {
         if (board.orientation === 'char-col') cols = cols.filter(c => !doneCharIds.has(c.id));
         else rows = rows.filter(r => !doneCharIds.has(r.id));
@@ -223,6 +216,44 @@
       if (!rows.length && !cols.length) {
         bodyHtml = `<div style="padding:20px;text-align:center;color:var(--text-muted);">표시할 항목이 없습니다.</div>`;
       } else {
+        // 바깥 카드만 창 크기에 반응, 안쪽 열은 고정 폭 유지 (stretchCols 체크 시만 확장)
+        const isStretch = !!board.stretchCols;
+        const headerW = Number(board.headerWidth) > 0
+          ? Number(board.headerWidth)
+          : (board.type === 'roster' && board.orientation === 'char-row' ? 165 : 145);
+        const boardColW = Number(board.defaultColWidth) > 0 ? Number(board.defaultColWidth) : 0;
+        const goldColW = 132;
+        const colEls = [`<col style="width:${headerW}px;" />`];
+        let totalW = headerW;
+
+        cols.forEach(col => {
+          const customW = Number(col.width) || 0;
+          const fallbackW = boardColW || (
+            col.isChar ? 108
+              : col.defaultCell?.type === 'text' ? 130
+              : (col.defaultCell?.type === 'counter' || col.defaultCell?.type === 'rest') ? 96
+              : 84
+          );
+          if (customW > 0) {
+            colEls.push(`<col style="width:${customW}px;" />`);
+            totalW += customW;
+          } else if (isStretch) {
+            colEls.push(`<col />`);
+            totalW += fallbackW;
+          } else {
+            colEls.push(`<col style="width:${fallbackW}px;" />`);
+            totalW += fallbackW;
+          }
+        });
+
+        if (showCharGoldCol) {
+          colEls.push(`<col style="width:${goldColW}px;" />`);
+          totalW += goldColW;
+        }
+
+        const tableStyle = isStretch ? `min-width:${totalW}px;` : `width:${totalW}px;`;
+        const tableCls = isStretch ? 'todo-table mode-stretch' : 'todo-table';
+
         const ths = cols.map(col => {
           const cyc = col.cycleId ? App.getCycleById(col.cycleId) : null;
           const accentCls = col.color ? 'has-col-accent' : '';
@@ -232,13 +263,13 @@
             ? renderCharBadge(col.char, true)
             : `<div class="col-header-inner">
                 <div class="col-header-top">
-                  <span class="col-label-text">${App.esc(col.label)}</span>
+                  <span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span>
                   <button class="header-gear" data-action="open-col-modal" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="열 설정">⚙</button>
                 </div>
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}">${inner}</th>`;
+          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 자동"></span></th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
@@ -248,9 +279,10 @@
           const accentCls = row.color ? 'has-row-accent' : '';
           const accentStyle = row.color ? `--row-accent:${App.esc(row.color)};` : '';
           const rowDim = st.dimCompleted && row.isChar && doneCharIds.has(row.id) ? 'char-dimmed' : '';
+          const rowHStyle = Number(row.height) > 0 ? `height:${Number(row.height)}px;` : '';
           const rh = row.isChar
             ? `<div class="header-inner">${renderCharBadge(row.char, false)}<button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`
-            : `<div class="header-inner"><div><div class="row-label-text">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
+            : `<div class="header-inner"><div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
 
           const tds = cols.map(col => {
             const cell = App.getResolvedCell(board, row, col);
@@ -262,14 +294,27 @@
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}"><th class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}">${rh}</th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동"></span></th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow
           ? `<tr><th class="row-header">골드 합계</th>${cols.map(c => `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[c.id])}</td>`).join('')}</tr>`
           : '';
 
-        bodyHtml = `<div class="table-wrap"><table class="todo-table"><thead><tr><th class="corner-cell"></th>${ths}${goldColHeader}</tr></thead><tbody>${trs}${goldFooterRow}</tbody></table></div>`;
+        bodyHtml = `
+          <div class="table-wrap">
+            <table class="${tableCls}" style="${tableStyle}">
+              <colgroup>${colEls.join('')}</colgroup>
+              <thead>
+                <tr>
+                  <th class="corner-cell"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 자동"></span></th>
+                  ${ths}${goldColHeader}
+                </tr>
+              </thead>
+              <tbody>${trs}${goldFooterRow}</tbody>
+            </table>
+          </div>
+        `;
       }
     }
 
@@ -301,42 +346,244 @@
     `;
   }
 
-  function bindBoardDrag() {
+  function clearDropIndicators() {
+    document.querySelectorAll('.drag-over, .drop-row-before, .drop-row-after, .drop-col-before, .drop-col-after, .dragging')
+      .forEach(el => el.classList.remove('drag-over', 'drop-row-before', 'drop-row-after', 'drop-col-before', 'drop-col-after', 'dragging'));
+  }
+
+  function bindDragAndResize() {
+    // 1. Board Card Drag
     document.querySelectorAll('.board-card').forEach(card => {
       const handle = card.querySelector('.drag-handle');
       handle?.addEventListener('mousedown', () => card.setAttribute('draggable', 'true'));
       handle?.addEventListener('mouseup', () => card.removeAttribute('draggable'));
 
       card.addEventListener('dragstart', e => {
-        dragBoardId = card.dataset.boardId;
+        if (e.target !== card) return;
+        dragState = { kind: 'board', boardId: card.dataset.boardId, id: card.dataset.boardId };
         card.classList.add('dragging');
         e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', dragBoardId);
+        e.dataTransfer.setData('text/plain', dragState.id);
       });
       card.addEventListener('dragend', () => {
-        card.classList.remove('dragging');
         card.removeAttribute('draggable');
-        document.querySelectorAll('.board-card.drag-over').forEach(el => el.classList.remove('drag-over'));
-        dragBoardId = null;
+        clearDropIndicators();
+        dragState = { kind: null, boardId: null, id: null };
       });
       card.addEventListener('dragover', e => {
-        if (!dragBoardId || dragBoardId === card.dataset.boardId) return;
+        if (dragState.kind !== 'board' || dragState.id === card.dataset.boardId) return;
         e.preventDefault();
         card.classList.add('drag-over');
       });
       card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
       card.addEventListener('drop', e => {
+        if (dragState.kind !== 'board' || dragState.id === card.dataset.boardId) return;
         e.preventDefault();
-        card.classList.remove('drag-over');
-        const targetId = card.dataset.boardId;
-        if (!dragBoardId || dragBoardId === targetId) return;
-        const from = App.state.boards.findIndex(b => b.id === dragBoardId);
-        const to = App.state.boards.findIndex(b => b.id === targetId);
-        if (from < 0 || to < 0) return;
-        const [moved] = App.state.boards.splice(from, 1);
-        App.state.boards.splice(to, 0, moved);
-        App.save();
-        App.renderBoards();
+        const rect = card.getBoundingClientRect();
+        const after = e.clientY > rect.top + rect.height / 2;
+        if (App.moveItemById(App.state.boards, dragState.id, card.dataset.boardId, after)) {
+          App.save(); App.renderBoards();
+        }
+      });
+    });
+
+    // 2. Row Drag-and-Drop
+    document.querySelectorAll('tbody tr[data-row-id]').forEach(tr => {
+      const boardId = tr.dataset.boardId;
+      const rowId = tr.dataset.rowId;
+      const th = tr.querySelector('th.row-header');
+      if (!th) return;
+
+      th.addEventListener('dragstart', e => {
+        if (e.target.closest('button, input, .row-resizer, .char-memo-tag')) { e.preventDefault(); return; }
+        e.stopPropagation();
+        dragState = { kind: 'row', boardId, id: rowId };
+        tr.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', rowId);
+      });
+      th.addEventListener('dragend', () => {
+        clearDropIndicators();
+        dragState = { kind: null, boardId: null, id: null };
+      });
+      tr.addEventListener('dragover', e => {
+        if (dragState.kind !== 'row' || dragState.boardId !== boardId || dragState.id === rowId) return;
+        e.preventDefault();
+        const rect = tr.getBoundingClientRect();
+        const after = e.clientY > rect.top + rect.height / 2;
+        tr.classList.toggle('drop-row-before', !after);
+        tr.classList.toggle('drop-row-after', after);
+      });
+      tr.addEventListener('dragleave', () => tr.classList.remove('drop-row-before', 'drop-row-after'));
+      tr.addEventListener('drop', e => {
+        if (dragState.kind !== 'row' || dragState.boardId !== boardId || dragState.id === rowId) return;
+        e.preventDefault();
+        const rect = tr.getBoundingClientRect();
+        const after = e.clientY > rect.top + rect.height / 2;
+        const board = App.state.boards.find(b => b.id === boardId);
+        if (!board) return;
+        const targetArr = (board.type === 'roster' && board.orientation === 'char-row') ? App.state.characters : board.rows;
+        if (App.moveItemById(targetArr, dragState.id, rowId, after)) {
+          App.save(); App.renderAll();
+        }
+      });
+    });
+
+    // 3. Column Drag-and-Drop
+    document.querySelectorAll('thead th[data-ctx="col"]').forEach(th => {
+      const boardId = th.dataset.boardId;
+      const colId = th.dataset.colId;
+
+      th.addEventListener('dragstart', e => {
+        if (e.target.closest('button, input, .col-resizer, .char-memo-tag')) { e.preventDefault(); return; }
+        e.stopPropagation();
+        dragState = { kind: 'col', boardId, id: colId };
+        th.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', colId);
+      });
+      th.addEventListener('dragend', () => {
+        clearDropIndicators();
+        dragState = { kind: null, boardId: null, id: null };
+      });
+      th.addEventListener('dragover', e => {
+        if (dragState.kind !== 'col' || dragState.boardId !== boardId || dragState.id === colId) return;
+        e.preventDefault();
+        const rect = th.getBoundingClientRect();
+        const after = e.clientX > rect.left + rect.width / 2;
+        th.classList.toggle('drop-col-before', !after);
+        th.classList.toggle('drop-col-after', after);
+      });
+      th.addEventListener('dragleave', () => th.classList.remove('drop-col-before', 'drop-col-after'));
+      th.addEventListener('drop', e => {
+        if (dragState.kind !== 'col' || dragState.boardId !== boardId || dragState.id === colId) return;
+        e.preventDefault();
+        const rect = th.getBoundingClientRect();
+        const after = e.clientX > rect.left + rect.width / 2;
+        const board = App.state.boards.find(b => b.id === boardId);
+        if (!board) return;
+        const targetArr = (board.type === 'roster' && board.orientation === 'char-col') ? App.state.characters : board.cols;
+        if (App.moveItemById(targetArr, dragState.id, colId, after)) {
+          App.save(); App.renderAll();
+        }
+      });
+    });
+
+    // 4. Column Edge Resize (Drag & Double-Click Reset)
+    document.querySelectorAll('.col-resizer').forEach(handle => {
+      handle.addEventListener('mousedown', e => {
+        e.preventDefault(); e.stopPropagation();
+        const th = handle.closest('th');
+        const table = th?.closest('table');
+        const colEl = table?.querySelectorAll('colgroup col')[th.cellIndex];
+        const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
+        if (!th || !table || !colEl || !board) return;
+
+        const startX = e.clientX;
+        const startW = th.getBoundingClientRect().width;
+        const isStretch = !!board.stretchCols;
+        const startTableW = parseFloat(isStretch ? table.style.minWidth : table.style.width) || table.getBoundingClientRect().width;
+        let finalW = Math.round(startW);
+        handle.classList.add('resizing');
+
+        const onMove = ev => {
+          finalW = Math.max(46, Math.round(startW + (ev.clientX - startX)));
+          colEl.style.width = `${finalW}px`;
+          const nextTableW = Math.max(200, Math.round(startTableW + (finalW - startW)));
+          if (isStretch) table.style.minWidth = `${nextTableW}px`;
+          else table.style.width = `${nextTableW}px`;
+        };
+        const onUp = () => {
+          handle.classList.remove('resizing');
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+          if (handle.dataset.resizeCorner) {
+            board.headerWidth = finalW;
+          } else {
+            const colId = handle.dataset.resizeCol;
+            if (board.type === 'roster' && board.orientation === 'char-col') {
+              board.charMeta[colId] = board.charMeta[colId] || {};
+              board.charMeta[colId].width = finalW;
+            } else {
+              const item = board.cols.find(c => c.id === colId);
+              if (item) item.width = finalW;
+            }
+          }
+          App.save();
+          App.renderBoards();
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+
+      handle.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
+        if (!board) return;
+        if (handle.dataset.resizeCorner) {
+          board.headerWidth = 0;
+        } else {
+          const colId = handle.dataset.resizeCol;
+          if (board.type === 'roster' && board.orientation === 'char-col') {
+            if (board.charMeta[colId]) board.charMeta[colId].width = 0;
+          } else {
+            const item = board.cols.find(c => c.id === colId);
+            if (item) item.width = 0;
+          }
+        }
+        App.save(); App.renderBoards();
+        App.toast('열 가로 폭을 기본값으로 초기화했습니다.');
+      });
+    });
+
+    // 5. Row Edge Resize (Drag & Double-Click Reset)
+    document.querySelectorAll('.row-resizer').forEach(handle => {
+      handle.addEventListener('mousedown', e => {
+        e.preventDefault(); e.stopPropagation();
+        const tr = handle.closest('tr');
+        const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
+        if (!tr || !board) return;
+
+        const startY = e.clientY;
+        const startH = tr.getBoundingClientRect().height;
+        let finalH = Math.round(startH);
+        handle.classList.add('resizing');
+
+        const onMove = ev => {
+          finalH = Math.max(26, Math.round(startH + (ev.clientY - startY)));
+          tr.style.height = `${finalH}px`;
+        };
+        const onUp = () => {
+          handle.classList.remove('resizing');
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+          const rowId = handle.dataset.resizeRow;
+          if (board.type === 'roster' && board.orientation === 'char-row') {
+            board.charMeta[rowId] = board.charMeta[rowId] || {};
+            board.charMeta[rowId].height = finalH;
+          } else {
+            const item = board.rows.find(r => r.id === rowId);
+            if (item) item.height = finalH;
+          }
+          App.save();
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+
+      handle.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
+        if (!board) return;
+        const rowId = handle.dataset.resizeRow;
+        if (board.type === 'roster' && board.orientation === 'char-row') {
+          if (board.charMeta[rowId]) board.charMeta[rowId].height = 0;
+        } else {
+          const item = board.rows.find(r => r.id === rowId);
+          if (item) item.height = 0;
+        }
+        App.save(); App.renderBoards();
+        App.toast('행 높이를 자동으로 초기화했습니다.');
       });
     });
   }
@@ -344,12 +591,27 @@
   App.renderBoards = () => {
     const container = document.getElementById('boards-container');
     if (!container) return;
+
+    // 재렌더링 전 각 표의 가로 스크롤 위치 저장
+    const scrollMap = {};
+    container.querySelectorAll('.board-card').forEach(card => {
+      const wrap = card.querySelector('.table-wrap');
+      if (wrap) scrollMap[card.dataset.boardId] = wrap.scrollLeft;
+    });
+
     if (!App.state.boards.length) {
       container.innerHTML = `<div class="empty-state"><p style="font-weight:700;margin:0 0 8px;">아직 생성된 숙제 표가 없습니다.</p><button class="btn btn-primary" data-action="open-add-board">+ 첫 표 만들기</button></div>`;
       return;
     }
     container.innerHTML = App.state.boards.map(renderBoardCard).join('');
-    bindBoardDrag();
+    bindDragAndResize();
+
+    // 가로 스크롤 위치 복원
+    container.querySelectorAll('.board-card').forEach(card => {
+      const wrap = card.querySelector('.table-wrap');
+      const saved = scrollMap[card.dataset.boardId];
+      if (wrap && saved) wrap.scrollLeft = saved;
+    });
   };
 
   App.renderAll = () => {
