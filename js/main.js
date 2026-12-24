@@ -3,16 +3,63 @@
 
   const App = window.App;
   let hoveredCell = null;
+  let bootReady = false;
 
   function flashCell(boardId, rowId, colId) {
     const td = document.querySelector(`td.todo-cell[data-board-id="${CSS.escape(boardId)}"][data-row-id="${CSS.escape(rowId)}"][data-col-id="${CSS.escape(colId)}"]`);
     if (!td) return;
     td.style.outline = '2px solid var(--accent)';
     td.style.outlineOffset = '-2px';
-    setTimeout(() => {
-      td.style.outline = '';
-      td.style.outlineOffset = '';
-    }, 320);
+    setTimeout(() => { td.style.outline = ''; td.style.outlineOffset = ''; }, 320);
+  }
+
+  // 체크박스/휴식게이지 셀의 모든 슬롯 상태를 일괄 설정 (휴게 소모·복구 및 더보기 초기화 포함)
+  function applyCheckValueToCell(board, r, c, nextVal) {
+    const cell = App.getResolvedCell(board, r, c);
+    const raw = App.ensureCellObj(board, r.id, c.id);
+
+    if (cell.type === 'rest') {
+      const checks = cell.checks.slice();
+      const consumed = cell.restConsumed.slice();
+      let restVal = cell.rest || 0;
+
+      for (let i = 0; i < cell.count; i++) {
+        const cur = checks[i] || 0;
+        if (cur !== 1 && nextVal === 1) {
+          if (cell.restCost > 0 && restVal >= cell.restCost) {
+            restVal -= cell.restCost;
+            consumed[i] = cell.restCost;
+          } else {
+            consumed[i] = 0;
+          }
+        } else if (cur === 1 && nextVal !== 1) {
+          if (consumed[i] > 0) {
+            restVal = Math.min(cell.restMax, restVal + consumed[i]);
+            consumed[i] = 0;
+          }
+        }
+        checks[i] = nextVal;
+      }
+      raw.checks = checks;
+      raw.rest = restVal;
+      raw.restConsumed = consumed;
+      return;
+    }
+
+    raw.checks = Array(cell.count).fill(nextVal);
+    if (nextVal === 0) raw.bonusChecks = Array(cell.count).fill(0);
+  }
+
+  function setCellCheckState(boardId, rowId, colId, nextVal) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const { rows, cols } = App.getBoardAxes(board);
+    const r = rows.find(x => x.id === rowId);
+    const c = cols.find(x => x.id === colId);
+    if (!r || !c) return;
+    applyCheckValueToCell(board, r, c, nextVal);
+    App.save();
+    App.renderAll();
   }
 
   function copyCell(boardId, rowId, colId) {
@@ -238,10 +285,7 @@
       nextVal = targets.every(({ cell }) => cell.checks.every(v => v === 2)) ? 0 : 2;
     }
 
-    targets.forEach(({ r, c, cell }) => {
-      const raw = App.ensureCellObj(board, r.id, c.id);
-      raw.checks = Array(cell.count).fill(nextVal);
-    });
+    targets.forEach(({ r, c }) => applyCheckValueToCell(board, r, c, nextVal));
 
     App.save();
     App.renderGoldBar?.();
@@ -306,6 +350,12 @@
     });
   }
 
+  App.copyCell = copyCell;
+  App.pasteCell = pasteCell;
+  App.pasteCellToAxis = pasteCellToAxis;
+  App.bulkSetCheckboxes = bulkSetCheckboxes;
+  App.setCellCheckState = setCellCheckState;
+
   /* Track Hovered Cell for Ctrl+C / Ctrl+V */
   document.addEventListener('mouseover', (e) => {
     const td = e.target.closest('td.todo-cell');
@@ -315,7 +365,6 @@
 
   /* Global Click Delegation */
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('#ctx-menu')) App.closeContextMenu();
     if (!e.target.closest('.counter-wrap')) setActiveCounter(null);
     if (e.target.id === 'modal-backdrop') { App.closeModal(); return; }
 
@@ -425,7 +474,7 @@
     }
   });
 
-  /* Double-Click Row / Col Header to Bulk Toggle (Ignoring Resizers & Buttons) */
+  /* Double-Click Row / Col Header to Bulk Toggle */
   document.addEventListener('dblclick', (e) => {
     if (e.target.closest('button, .char-memo-tag, .col-resizer, .row-resizer')) return;
     const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
@@ -467,99 +516,25 @@
     App.save();
   });
 
-  /* Right-Click Context Menu */
+  /* Right-Click -> Open Settings Modal Directly */
   document.addEventListener('contextmenu', (e) => {
     const target = e.target.closest('[data-ctx]');
     if (!target) return;
     e.preventDefault();
-
     const kind = target.dataset.ctx;
     const boardId = target.dataset.boardId;
-    const board = App.state.boards.find(b => b.id === boardId);
-    if (!board) return;
-
-    if (kind === 'board') {
-      App.openContextMenu(e.clientX, e.clientY, [
-        { title: `표: ${board.title}` },
-        { label: '✓ 표 전체 체크박스 완료', onClick: () => bulkSetCheckboxes(boardId, 'board', null, 1) },
-        { label: '↺ 표 전체 체크박스 해제', onClick: () => bulkSetCheckboxes(boardId, 'board', null, 0) },
-        { sep: true },
-        { label: '⚙ 표 설정 (고정폭/색상/주기/골드)', onClick: () => App.openBoardModal?.(boardId) }
-      ]);
-    } else if (kind === 'row' || kind === 'col') {
-      const id = kind === 'row' ? target.dataset.rowId : target.dataset.colId;
-      const axes = App.getBoardAxes(board);
-      const item = (kind === 'row' ? axes.rows : axes.cols).find(x => x.id === id);
-      const axisKo = kind === 'row' ? '행' : '열';
-      const items = [
-        { title: `${axisKo}: ${item?.label || ''}` },
-        { label: `✓ 이 ${axisKo} 모두 완료 (✓)`, onClick: () => bulkSetCheckboxes(boardId, kind, id, 1) },
-        { label: `▬ 이 ${axisKo} 모두 중간 표시 (-)`, onClick: () => bulkSetCheckboxes(boardId, kind, id, 2) },
-        { label: `↺ 이 ${axisKo} 모두 해제`, onClick: () => bulkSetCheckboxes(boardId, kind, id, 0) }
-      ];
-      if (App.copiedCell) {
-        items.push({ sep: true });
-        items.push({ label: `📥 복사한 칸 설정 이 ${axisKo} 전체에 붙여넣기`, onClick: () => pasteCellToAxis(boardId, kind, id, true) });
-      }
-      items.push({ sep: true });
-      if (item?.isChar) {
-        items.push({ label: '📝 캐릭터 메모 편집', onClick: () => editCharMemo(item.char.id) });
-      }
-      items.push({ label: `⚙ ${axisKo} 설정 (크기/색상/골드/주기)`, onClick: () => App.openAxisModal?.(boardId, kind, id) });
-      App.openContextMenu(e.clientX, e.clientY, items);
-    } else if (kind === 'cell') {
-      const { rowId, colId } = target.dataset;
-      const { rows, cols } = App.getBoardAxes(board);
-      const r = rows.find(x => x.id === rowId);
-      const c = cols.find(x => x.id === colId);
-      if (!r || !c) return;
-      const cell = App.getResolvedCell(board, r, c);
-      const items = [{ title: `${r.label} × ${c.label}` }];
-
-      if (cell.type === 'checkbox' || cell.type === 'rest') {
-        const cbBtn = e.target.closest('.cb-btn');
-        const idx = cbBtn ? parseInt(cbBtn.dataset.idx, 10) : 0;
-        items.push({ label: '▬ 중간 표시(-) 토글', onClick: () => toggleCheckbox(boardId, rowId, colId, idx, true) });
-        items.push({
-          label: '✓ 이 셀 모두 완료',
-          onClick: () => { App.ensureCellObj(board, rowId, colId).checks = Array(cell.count).fill(1); afterCheckMutation(board, rowId, colId, board.showGoldSummary); }
-        });
-        items.push({
-          label: '↺ 이 셀 초기화',
-          onClick: () => {
-            const raw = App.ensureCellObj(board, rowId, colId);
-            raw.checks = Array(cell.count).fill(0);
-            raw.bonusChecks = Array(cell.count).fill(0);
-            afterCheckMutation(board, rowId, colId, board.showGoldSummary);
-          }
-        });
-        items.push({ sep: true });
-      } else if (cell.type === 'counter') {
-        items.push({
-          label: '↺ 카운터 0으로 초기화',
-          onClick: () => { App.ensureCellObj(board, rowId, colId).value = 0; App.save(); App.refreshCell(boardId, rowId, colId); }
-        });
-        items.push({ sep: true });
-      }
-
-      items.push({ label: '📋 이 칸 복사 (Ctrl+C)', onClick: () => copyCell(boardId, rowId, colId) });
-      if (App.copiedCell) {
-        items.push({ label: '📥 붙여넣기 — 설정+내용 (Ctrl+V)', onClick: () => pasteCell(boardId, rowId, colId, false) });
-        items.push({ label: '📥 설정만 붙여넣기 (Ctrl+Shift+V)', onClick: () => pasteCell(boardId, rowId, colId, true) });
-      }
-      items.push({ sep: true });
-      items.push({ label: '⚙ 개별 셀 설정 (골드/더보기/색상)', onClick: () => App.openCellModal?.(boardId, rowId, colId) });
-      App.openContextMenu(e.clientX, e.clientY, items);
-    }
+    if (kind === 'board') App.openBoardModal?.(boardId);
+    else if (kind === 'row') App.openAxisModal?.(boardId, 'row', target.dataset.rowId);
+    else if (kind === 'col') App.openAxisModal?.(boardId, 'col', target.dataset.colId);
+    else if (kind === 'cell') App.openCellModal?.(boardId, target.dataset.rowId, target.dataset.colId);
   });
 
   /* Keyboard Shortcuts: ESC, Ctrl+C, Ctrl+V, Ctrl+Shift+V */
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      App.closeModal(); App.closeContextMenu(); setActiveCounter(null);
+      App.closeModal(); setActiveCounter(null);
       return;
     }
-
     if (document.getElementById('modal-backdrop')?.classList.contains('open')) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
@@ -576,14 +551,17 @@
     }
   });
 
-  /* Boot */
+  /* Boot: 클라우드 최신화 확인 후 자동 리셋 실행 */
   App.applyTheme();
-  App.checkAutoResets();
   App.renderAll();
-  App.initCloudSync?.();
+
+  Promise.resolve(App.initCloudSync?.()).finally(() => {
+    bootReady = true;
+    App.checkAutoResets();
+  });
 
   setInterval(() => {
     App.renderTimers();
-    App.checkAutoResets();
+    if (bootReady) App.checkAutoResets();
   }, 1000);
 })(); // main.js 끝

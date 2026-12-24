@@ -311,8 +311,8 @@
     });
   };
 
-  App.getBoardAxes = (board) => {
-    const chars = App.getVisibleCharacters();
+  App.getBoardAxes = (board, opts = {}) => {
+    const chars = opts.includeAllChars ? App.state.characters : App.getVisibleCharacters();
     if (board.type === 'roster') {
       if (board.orientation === 'char-col') {
         return {
@@ -404,10 +404,9 @@
   };
 
   App.applyResetForCycle = (cycleId, isManual = false) => {
-    const prevSel = App.state.settings.selectedServer;
-    App.state.settings.selectedServer = 'ALL';
+    // 숨긴 캐릭터·서버 필터와 무관하게 전체 원정대 리셋
     App.state.boards.forEach(board => {
-      const { rows, cols } = App.getBoardAxes(board);
+      const { rows, cols } = App.getBoardAxes(board, { includeAllChars: true });
       rows.forEach(r => cols.forEach(c => {
         const cell = App.getResolvedCell(board, r, c);
         if (App.getEffectiveCycleId(board, r, c, cell) === cycleId) {
@@ -415,7 +414,6 @@
         }
       }));
     });
-    App.state.settings.selectedServer = prevSel;
     const cyc = App.getCycleById(cycleId);
     if (cyc) cyc.lastAppliedAt = Date.now();
     App.save();
@@ -495,4 +493,4 @@
       });
     });
   };
-})();
+})(); // core.js 끝

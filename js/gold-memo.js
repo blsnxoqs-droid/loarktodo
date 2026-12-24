@@ -48,7 +48,6 @@
       let t = tArr[i] || 0;
       let b = bArr[i] || 0;
       const cost = cArr[i] || 0;
-      // 7번째 캐릭터(☆)는 거래가능 골드 전액을 귀속 골드로 자동 전환
       if (!isGoldChar) { b += t; t = 0; }
 
       const st = cell.checks[i] || 0;
@@ -113,9 +112,9 @@
         const activePlanned = goldCells.filter(g => !g.allSkipped);
         let plannedPick = activePlanned;
         if (enforce && activePlanned.length > limit) {
-          // 이미 체크한 레이드를 우선 포함하고 남은 슬롯은 골드 높은 순
-          const sorted = activePlanned.slice().sort((a, b) => (b.anyChecked - a.anyChecked) || (b.planned.total - a.planned.total));
-          plannedPick = sorted.slice(0, limit);
+          plannedPick = activePlanned.slice()
+            .sort((a, b) => (b.anyChecked - a.anyChecked) || (b.planned.total - a.planned.total))
+            .slice(0, limit);
         }
 
         const cEarned = { tradable: 0, bound: 0, total: 0, bonus: 0 };
@@ -227,16 +226,21 @@
     btn?.classList.toggle('btn-active', isOpen);
     if (!isOpen) return;
 
-    if (!wrap.querySelector('#global-memo-area')) {
+    let area = wrap.querySelector('#global-memo-area');
+    if (!area) {
       wrap.innerHTML = `
         <div class="memo-panel">
           <div class="memo-panel-head">
             <span>📝 원정대 공통 메모장 (자동 저장)</span>
             <button class="btn btn-sm" data-action="toggle-memo-panel">접기</button>
           </div>
-          <textarea id="global-memo-area" placeholder="주간 목표, 경매장 시세, 버스 예약, 고정팟 일정 등을 자유롭게 적어두세요.">${App.esc(App.state.memo || '')}</textarea>
+          <textarea id="global-memo-area" placeholder="주간 목표, 경매장 시세, 버스 예약, 고정팟 일정 등을 자유롭게 적어두세요."></textarea>
         </div>
       `;
+      area = wrap.querySelector('#global-memo-area');
+    }
+    if (area && document.activeElement !== area) {
+      area.value = App.state.memo || '';
     }
   };
-})();
+})(); // gold-memo.js 끝

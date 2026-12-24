@@ -208,15 +208,15 @@
     const borderTop = board.color ? `border-top:2.5px solid ${App.esc(board.color)};` : '';
     const titleStyle = board.color ? `color:${App.esc(board.color)};` : '';
     const goldData = board.showGoldSummary ? App.calcBoardGold(board) : null;
-    const showCharGoldCol = board.type === 'roster' && board.orientation === 'char-row' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
-    const showCharGoldRow = board.type === 'roster' && board.orientation === 'char-col' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
+    const hasRosterGold = board.type === 'roster' && board.showGoldSummary && Object.values(goldData.byChar).some(x => x.goldTaskCount > 0);
+    const showCharGoldCol = hasRosterGold && board.orientation === 'char-row';
+    const showCharGoldRow = hasRosterGold && board.orientation === 'char-col';
 
     let bodyHtml = '';
     if (!board.collapsed) {
       if (!rows.length && !cols.length) {
         bodyHtml = `<div style="padding:20px;text-align:center;color:var(--text-muted);">표시할 항목이 없습니다.</div>`;
       } else {
-        // 바깥 카드만 창 크기에 반응, 안쪽 열은 고정 폭 유지 (stretchCols 체크 시만 확장)
         const isStretch = !!board.stretchCols;
         const headerW = Number(board.headerWidth) > 0
           ? Number(board.headerWidth)
@@ -269,7 +269,7 @@
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 자동"></span></th>`;
+          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 초기화"></span></th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
@@ -294,7 +294,7 @@
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동"></span></th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 순서 이동 · 더블클릭: 일괄 체크 · 우클릭: 설정">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 초기화"></span></th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow
@@ -307,7 +307,7 @@
               <colgroup>${colEls.join('')}</colgroup>
               <thead>
                 <tr>
-                  <th class="corner-cell"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 자동"></span></th>
+                  <th class="corner-cell"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 초기화"></span></th>
                   ${ths}${goldColHeader}
                 </tr>
               </thead>
@@ -592,7 +592,6 @@
     const container = document.getElementById('boards-container');
     if (!container) return;
 
-    // 재렌더링 전 각 표의 가로 스크롤 위치 저장
     const scrollMap = {};
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
@@ -606,7 +605,6 @@
     container.innerHTML = App.state.boards.map(renderBoardCard).join('');
     bindDragAndResize();
 
-    // 가로 스크롤 위치 복원
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
       const saved = scrollMap[card.dataset.boardId];
@@ -638,29 +636,4 @@
     else td.style.removeProperty('--cell-accent');
     td.innerHTML = renderCellInner(boardId, r, c, cell);
   };
-
-  /* Context Menu */
-  App.openContextMenu = (x, y, items) => {
-    const menu = document.getElementById('ctx-menu');
-    menu.innerHTML = '';
-    items.forEach(item => {
-      if (item.sep) {
-        const hr = document.createElement('div'); hr.className = 'ctx-sep'; menu.appendChild(hr);
-      } else if (item.title) {
-        const t = document.createElement('div'); t.className = 'ctx-title'; t.textContent = item.title; menu.appendChild(t);
-      } else {
-        const btn = document.createElement('button');
-        btn.className = `ctx-item${item.danger ? ' danger' : ''}`;
-        btn.textContent = item.label;
-        btn.addEventListener('click', () => { App.closeContextMenu(); item.onClick(); });
-        menu.appendChild(btn);
-      }
-    });
-    menu.classList.add('open');
-    const rect = menu.getBoundingClientRect();
-    menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 8)}px`;
-    menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 8)}px`;
-  };
-
-  App.closeContextMenu = () => document.getElementById('ctx-menu')?.classList.remove('open');
-})();
+})(); // render.js 끝

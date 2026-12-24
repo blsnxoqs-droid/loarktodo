@@ -3,6 +3,12 @@
 
   const App = window.App;
 
+  // 상위 기본값과 같으면 셀 오버라이드를 제거해 상속을 유지
+  function setOrInherit(obj, key, val, inheritedVal) {
+    if (val === inheritedVal) delete obj[key];
+    else obj[key] = val;
+  }
+
   App.openBoardModal = (boardId = null) => {
     const isNew = !boardId;
     const board = isNew
@@ -10,7 +16,15 @@
       : App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
+    const quickBar = !isNew ? `
+      <div class="quick-bar">
+        <button type="button" class="btn btn-sm" id="bm_bulk_done">✓ 표 전체 완료</button>
+        <button type="button" class="btn btn-sm" id="bm_bulk_clear">↺ 표 전체 해제</button>
+      </div>
+    ` : '';
+
     const bodyHtml = `
+      ${quickBar}
       <div class="field">
         <label>표 제목</label>
         <input class="input" id="bm_title" value="${App.esc(board.title)}" />
@@ -78,6 +92,9 @@
         typeEl.addEventListener('change', () => {
           orientWrap.style.display = typeEl.value === 'roster' ? '' : 'none';
         });
+
+        body.querySelector('#bm_bulk_done')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(board.id, 'board', null, 1); App.closeModal(); });
+        body.querySelector('#bm_bulk_clear')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(board.id, 'board', null, 0); App.closeModal(); });
 
         footer.querySelector('#bm_save').addEventListener('click', () => {
           const title = body.querySelector('#bm_title').value.trim() || '제목 없는 표';
@@ -203,6 +220,24 @@
     body.querySelector(`#${prefix}_txt_box`).style.display = effType === 'text' ? '' : 'none';
   }
 
+  function buildAxisQuickBar(axisKo) {
+    return `
+      <div class="quick-bar">
+        <button type="button" class="btn btn-sm" id="ax_q_done">✓ 이 ${axisKo} 모두 완료</button>
+        <button type="button" class="btn btn-sm" id="ax_q_mid">▬ 모두 중간(-)</button>
+        <button type="button" class="btn btn-sm" id="ax_q_clear">↺ 모두 해제</button>
+        ${App.copiedCell ? `<button type="button" class="btn btn-sm" id="ax_q_paste">📥 복사한 칸 설정 일괄 붙여넣기</button>` : ''}
+      </div>
+    `;
+  }
+
+  function bindAxisQuickBar(body, boardId, axis, itemId) {
+    body.querySelector('#ax_q_done')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 1); App.closeModal(); });
+    body.querySelector('#ax_q_mid')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 2); App.closeModal(); });
+    body.querySelector('#ax_q_clear')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 0); App.closeModal(); });
+    body.querySelector('#ax_q_paste')?.addEventListener('click', () => { App.pasteCellToAxis?.(boardId, axis, itemId, true); App.closeModal(); });
+  }
+
   App.openAxisModal = (boardId, axis, itemId) => {
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
@@ -220,7 +255,7 @@
       App.openModal({
         title: `캐릭터 라인 설정: ${ch.name}`,
         bodyHtml: `
-          <div class="hint">순서 이동은 표 헤더를 마우스로 드래그하거나, 경계선을 드래그해 크기를 조절할 수 있습니다.</div>
+          ${buildAxisQuickBar(axisKo)}
           <div class="field">
             <label>캐릭터 메모</label>
             <input class="input" id="ax_cmemo" value="${App.esc(ch.memo || '')}" placeholder="예: 고정팟 목 9시 / 1막 하드 예정" />
@@ -240,6 +275,7 @@
         `,
         footerHtml: `<button class="btn" data-action="close-modal">취소</button><button class="btn btn-primary" id="ax_save">저장</button>`,
         onMount: (body, footer) => {
+          bindAxisQuickBar(body, boardId, axis, itemId);
           App.bindColorField(body, 'ax_color');
           App.bindColorField(body, 'ax_cell_color');
           footer.querySelector('#ax_save').addEventListener('click', () => {
@@ -269,7 +305,7 @@
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
 
     const bodyHtml = `
-      <div class="hint">순서는 표 헤더를 마우스로 드래그해 이동할 수 있고, 경계선 드래그(더블클릭 초기화)로도 길이를 조절할 수 있습니다.</div>
+      ${buildAxisQuickBar(axisKo)}
       <div class="field-row">
         <div class="field"><label>${axisKo} 이름</label><input class="input" id="ax_label" value="${App.esc(item.label)}" /></div>
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
@@ -301,6 +337,7 @@
         <button class="btn btn-primary" id="ax_save">저장</button>
       `,
       onMount: (body, footer) => {
+        bindAxisQuickBar(body, boardId, axis, itemId);
         App.bindColorField(body, 'ax_color');
         App.bindColorField(body, 'ax_cell_color');
         const ctype = body.querySelector('#ax_ctype');
@@ -357,19 +394,30 @@
 
     const key = App.getCellKey(rowId, colId);
     const raw = board.cells[key] || {};
+    const tpl = c.defaultCell || r.defaultCell || { type: 'checkbox', count: 1 };
     const res = App.getResolvedCell(board, r, c);
     const effCyc = App.getCycleById(App.getEffectiveCycleId(board, r, c, res));
 
+    const isCheckable = res.type === 'checkbox' || res.type === 'rest';
+    const quickBar = `
+      <div class="quick-bar">
+        <button type="button" class="btn btn-sm" id="cm_q_copy">📋 이 칸 복사</button>
+        ${App.copiedCell ? `<button type="button" class="btn btn-sm" id="cm_q_paste_all">📥 전체 붙여넣기</button><button type="button" class="btn btn-sm" id="cm_q_paste_cfg">📥 설정만 붙여넣기</button>` : ''}
+        ${isCheckable ? `<button type="button" class="btn btn-sm" id="cm_q_done">✓ 완료</button><button type="button" class="btn btn-sm" id="cm_q_mid">▬ 중간(-)</button><button type="button" class="btn btn-sm" id="cm_q_zero">↺ 해제</button>` : ''}
+      </div>
+    `;
+
     const bodyHtml = `
+      ${quickBar}
       <div class="hint">
         대상 셀: <b>${App.esc(r.label)}</b> × <b>${App.esc(c.label)}</b> · 유효 주기: <b>${App.esc(effCyc?.name || '없음')}</b><br/>
-        여기서 지정한 색상·골드·더보기 설정은 행/열 전체 설정보다 최우선으로 적용됩니다.
+        직접 바꾼 항목만 개별 저장되며, 바꾸지 않은 항목은 행/열 기본값을 계속 상속합니다.
       </div>
       <div class="field-row">
         <div class="field">
           <label>셀 타입</label>
           <select class="select" id="cm_type">
-            <option value="" ${!raw.type ? 'selected' : ''}>기본값 따름 (${App.esc(res.type)})</option>
+            <option value="" ${!raw.type ? 'selected' : ''}>기본값 따름 (${App.esc(tpl.type || 'checkbox')})</option>
             <option value="checkbox" ${raw.type === 'checkbox' ? 'selected' : ''}>체크박스 (골드/더보기)</option>
             <option value="rest" ${raw.type === 'rest' ? 'selected' : ''}>휴식 게이지</option>
             <option value="counter" ${raw.type === 'counter' ? 'selected' : ''}>카운터 / 게이지</option>
@@ -397,9 +445,16 @@
       onMount: (body, footer) => {
         App.bindColorField(body, 'cm_cell_color');
         const typeSel = body.querySelector('#cm_type');
-        const sync = () => syncCellConfigVisibility(body, 'cm', typeSel.value || res.type);
+        const sync = () => syncCellConfigVisibility(body, 'cm', typeSel.value || (tpl.type || 'checkbox'));
         typeSel.addEventListener('change', sync);
         sync();
+
+        body.querySelector('#cm_q_copy')?.addEventListener('click', () => { App.copyCell?.(boardId, rowId, colId); App.closeModal(); });
+        body.querySelector('#cm_q_paste_all')?.addEventListener('click', () => { App.pasteCell?.(boardId, rowId, colId, false); App.closeModal(); });
+        body.querySelector('#cm_q_paste_cfg')?.addEventListener('click', () => { App.pasteCell?.(boardId, rowId, colId, true); App.closeModal(); });
+        body.querySelector('#cm_q_done')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 1); App.closeModal(); });
+        body.querySelector('#cm_q_mid')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 2); App.closeModal(); });
+        body.querySelector('#cm_q_zero')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 0); App.closeModal(); });
 
         footer.querySelector('#cm_clear').addEventListener('click', () => {
           delete board.cells[key];
@@ -408,33 +463,68 @@
 
         footer.querySelector('#cm_save').addEventListener('click', () => {
           const obj = App.ensureCellObj(board, rowId, colId);
-          if (typeSel.value) obj.type = typeSel.value; else delete obj.type;
-          const eff = typeSel.value || res.type;
+          const chosenType = typeSel.value;
+          const baseType = tpl.type || 'checkbox';
+          if (chosenType && chosenType !== baseType) obj.type = chosenType;
+          else delete obj.type;
+
+          const eff = chosenType || baseType;
+          const sameAsTpl = eff === baseType;
 
           if (eff === 'checkbox') {
-            obj.count = Math.max(1, Math.min(6, parseInt(body.querySelector('#cm_cb_count').value, 10) || 1));
-            obj.goldTradable = body.querySelector('#cm_gold_t').value.trim();
-            obj.goldBound = body.querySelector('#cm_gold_b').value.trim();
-            obj.bonusCost = body.querySelector('#cm_bonus').value.trim();
+            const cnt = Math.max(1, Math.min(6, parseInt(body.querySelector('#cm_cb_count').value, 10) || 1));
+            const gt = body.querySelector('#cm_gold_t').value.trim();
+            const gb = body.querySelector('#cm_gold_b').value.trim();
+            const bn = body.querySelector('#cm_bonus').value.trim();
+            if (sameAsTpl) {
+              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(6, parseInt(tpl.count ?? 1, 10) || 1)));
+              setOrInherit(obj, 'goldTradable', gt, tpl.goldTradable || '');
+              setOrInherit(obj, 'goldBound', gb, tpl.goldBound || '');
+              setOrInherit(obj, 'bonusCost', bn, tpl.bonusCost || '');
+            } else {
+              obj.count = cnt; obj.goldTradable = gt; obj.goldBound = gb; obj.bonusCost = bn;
+            }
           } else if (eff === 'rest') {
-            obj.count = Math.max(1, Math.min(4, parseInt(body.querySelector('#cm_rest_cnt').value, 10) || 1));
-            obj.rest = Math.max(0, Math.min(200, parseInt(body.querySelector('#cm_rest_cur').value, 10) || 0));
-            obj.restGain = Math.max(0, parseInt(body.querySelector('#cm_rest_gain').value, 10) || 0);
-            obj.restCost = Math.max(0, parseInt(body.querySelector('#cm_rest_cost').value, 10) || 0);
-            obj.restMax = Math.max(20, parseInt(body.querySelector('#cm_rest_max').value, 10) || 100);
+            const cnt = Math.max(1, Math.min(4, parseInt(body.querySelector('#cm_rest_cnt').value, 10) || 1));
+            const gain = Math.max(0, parseInt(body.querySelector('#cm_rest_gain').value, 10) || 0);
+            const cost = Math.max(0, parseInt(body.querySelector('#cm_rest_cost').value, 10) || 0);
+            const max = Math.max(20, parseInt(body.querySelector('#cm_rest_max').value, 10) || 100);
+            obj.rest = Math.max(0, Math.min(max, parseInt(body.querySelector('#cm_rest_cur').value, 10) || 0));
+            if (sameAsTpl) {
+              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(4, parseInt(tpl.count ?? 1, 10) || 1)));
+              setOrInherit(obj, 'restGain', gain, tpl.restGain ?? 20);
+              setOrInherit(obj, 'restCost', cost, tpl.restCost ?? 40);
+              setOrInherit(obj, 'restMax', max, tpl.restMax ?? 100);
+            } else {
+              obj.count = cnt; obj.restGain = gain; obj.restCost = cost; obj.restMax = max;
+            }
           } else if (eff === 'counter') {
+            const step = Math.max(1, parseInt(body.querySelector('#cm_cnt_step').value, 10) || 1);
+            const goal = Math.max(0, parseInt(body.querySelector('#cm_cnt_goal').value, 10) || 0);
+            const gauge = body.querySelector('#cm_cnt_gauge').checked;
             obj.value = Math.max(0, parseInt(body.querySelector('#cm_cnt_val').value, 10) || 0);
-            obj.step = Math.max(1, parseInt(body.querySelector('#cm_cnt_step').value, 10) || 1);
-            obj.goal = Math.max(0, parseInt(body.querySelector('#cm_cnt_goal').value, 10) || 0);
-            obj.showGauge = body.querySelector('#cm_cnt_gauge').checked;
+            if (sameAsTpl) {
+              setOrInherit(obj, 'step', step, tpl.step ?? 1);
+              setOrInherit(obj, 'goal', goal, tpl.goal ?? 0);
+              setOrInherit(obj, 'showGauge', gauge, !!tpl.showGauge);
+            } else {
+              obj.step = step; obj.goal = goal; obj.showGauge = gauge;
+            }
           } else if (eff === 'text') {
-            obj.clearOnReset = body.querySelector('#cm_txt_clear').checked;
+            const clr = body.querySelector('#cm_txt_clear').checked;
+            if (sameAsTpl) setOrInherit(obj, 'clearOnReset', clr, tpl.clearOnReset !== false);
+            else obj.clearOnReset = clr;
           }
-          obj.cycleId = body.querySelector('#cm_cycle').value;
-          obj.cellColor = body.querySelector('#cm_cell_color_text').value.trim();
+
+          const cyc = body.querySelector('#cm_cycle').value;
+          const col = body.querySelector('#cm_cell_color_text').value.trim();
+          if (cyc) obj.cycleId = cyc; else delete obj.cycleId;
+          if (col) obj.cellColor = col; else delete obj.cellColor;
+
+          if (Object.keys(obj).length === 0) delete board.cells[key];
           App.save(); App.renderAll(); App.closeModal();
         });
       }
     });
   };
-})();
+})(); // menu-board.js 끝
