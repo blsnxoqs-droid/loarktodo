@@ -362,7 +362,6 @@
     copy.label = `${orig.label} (복사)`;
     rawArr.splice(idx + 1, 0, copy);
 
-    // 개별 셀 오버라이드(빈 칸, 개별 골드, 개별 색상 등)도 체크 상태 제외하고 함께 복제
     const axes = App.getBoardAxes(board, { includeAllChars: true });
     const otherList = axis === 'row' ? axes.cols : axes.rows;
     otherList.forEach(other => {
@@ -622,8 +621,6 @@
     if (act === 'close-modal') App.closeModal();
     else if (act === 'open-add-board') App.openBoardModal?.(null);
     else if (act === 'open-board-modal') App.openBoardModal?.(el.dataset.boardId);
-    else if (act === 'open-row-modal') App.openAxisModal?.(el.dataset.boardId, 'row', el.dataset.rowId);
-    else if (act === 'open-col-modal') App.openAxisModal?.(el.dataset.boardId, 'col', el.dataset.colId);
     else if (act === 'open-roster') App.openRosterModal?.();
     else if (act === 'sync-levels') App.syncAllLevels?.();
     else if (act === 'open-cycles') App.openCyclesModal?.();

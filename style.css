@@ -186,6 +186,22 @@ th.drop-col-after { box-shadow: inset -3px 0 0 0 var(--accent); }
 .row-resizer { position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; cursor: row-resize; z-index: 12; }
 .row-resizer:hover, .row-resizer.resizing { background: var(--accent); opacity: 0.45; }
 
+/* Auto-Fit Width Measurement Probe */
+.measure-probe {
+  position: fixed; left: -99999px; top: 0; visibility: hidden; pointer-events: none;
+  width: max-content; white-space: nowrap;
+}
+.measure-probe *,
+.measure-probe .char-badge, .measure-probe .char-top-row,
+.measure-probe .char-name, .measure-probe .char-sub, .measure-probe .char-memo-tag,
+.measure-probe .row-label-text, .measure-probe .col-label-text, .measure-probe .cycle-pill,
+.measure-probe .header-label-wrap, .measure-probe .col-header-inner {
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+.measure-probe .cb-group { flex-wrap: nowrap !important; }
+
 /* Row & Column Accent Line */
 table.todo-table tbody th.row-header.has-row-accent { padding-left: calc(var(--cell-px) + 5px); }
 table.todo-table tbody th.row-header.has-row-accent::before {
@@ -213,18 +229,11 @@ table.todo-table .gold-summary-cell {
 }
 .raid-limit-badge.over { border-color: var(--danger); color: var(--danger); background: rgba(239, 68, 68, 0.14); }
 
-.header-inner { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
-.header-label-wrap { min-width: 0; overflow: hidden; }
-.row-label-text, .col-label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-label-wrap { width: 100%; min-width: 0; overflow: hidden; }
+.row-label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-header-inner { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
-.col-header-top { display: flex; align-items: center; justify-content: center; gap: 3px; max-width: 100%; }
-.header-gear {
-  opacity: 0; border: none; background: transparent; color: var(--text-muted);
-  cursor: pointer; padding: 1px 3px; border-radius: 4px; font-size: 0.85em; flex-shrink: 0;
-}
-th:hover .header-gear, .header-gear:focus { opacity: 1; }
-.header-gear:hover { color: var(--accent); background: var(--bg-hover); }
-.cycle-pill { font-size: 0.72em; color: var(--text-muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-label-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cycle-pill { font-size: 0.72em; color: var(--text-muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .gold-pill { font-size: 0.72em; color: var(--gold-color); font-weight: 600; }
 
 /* Character & Icons */

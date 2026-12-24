@@ -262,14 +262,11 @@
           const inner = col.isChar
             ? renderCharBadge(col.char, true)
             : `<div class="col-header-inner">
-                <div class="col-header-top">
-                  <span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span>
-                  <button class="header-gear" data-action="open-col-modal" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="열 설정">⚙</button>
-                </div>
+                <span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span>
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 초기화"></span></th>`;
+          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
@@ -281,8 +278,8 @@
           const rowDim = st.dimCompleted && row.isChar && doneCharIds.has(row.id) ? 'char-dimmed' : '';
           const rowHStyle = Number(row.height) > 0 ? `height:${Number(row.height)}px;` : '';
           const rh = row.isChar
-            ? `<div class="header-inner">${renderCharBadge(row.char, false)}<button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`
-            : `<div class="header-inner"><div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div><button class="header-gear" data-action="open-row-modal" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="행 설정">⚙</button></div>`;
+            ? renderCharBadge(row.char, false)
+            : `<div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div>`;
 
           const tds = cols.map(col => {
             const cell = App.getResolvedCell(board, row, col);
@@ -294,7 +291,7 @@
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 초기화"></span></th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow
@@ -307,7 +304,7 @@
               <colgroup>${colEls.join('')}</colgroup>
               <thead>
                 <tr>
-                  <th class="corner-cell"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 초기화"></span></th>
+                  <th class="corner-cell"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>
                   ${ths}${goldColHeader}
                 </tr>
               </thead>
@@ -351,6 +348,66 @@
       .forEach(el => el.classList.remove('drag-over', 'drop-row-before', 'drop-row-after', 'drop-col-before', 'drop-col-after', 'dragging'));
   }
 
+  // 열(제목칸 포함)의 실제 내용물 너비 측정 (최대 360px 상한)
+  function measureAutoFitWidth(table, colIdx) {
+    const minW = colIdx === 0 ? 60 : 46;
+    const maxCap = 360;
+    let maxW = minW;
+
+    const probe = document.createElement('div');
+    probe.className = 'measure-probe';
+    document.body.appendChild(probe);
+
+    try {
+      for (const row of table.rows) {
+        const cell = row.cells[colIdx];
+        if (!cell || cell.classList.contains('corner-cell')) continue;
+
+        const cs = getComputedStyle(cell);
+        const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        const borderX = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+
+        probe.innerHTML = '';
+        const box = document.createElement('div');
+        box.style.display = 'inline-block';
+        box.style.whiteSpace = 'nowrap';
+        box.style.fontSize = cs.fontSize;
+        box.style.fontWeight = cs.fontWeight;
+        box.style.lineHeight = cs.lineHeight;
+
+        const inp = cell.querySelector('input.text-cell-input');
+        if (inp) {
+          const inpCs = getComputedStyle(inp);
+          const span = document.createElement('span');
+          span.style.display = 'inline-block';
+          span.style.fontFamily = inpCs.fontFamily;
+          span.style.fontSize = inpCs.fontSize;
+          span.style.fontWeight = inpCs.fontWeight;
+          span.style.letterSpacing = inpCs.letterSpacing;
+          span.style.paddingLeft = inpCs.paddingLeft;
+          span.style.paddingRight = inpCs.paddingRight;
+          span.style.borderLeftWidth = inpCs.borderLeftWidth;
+          span.style.borderRightWidth = inpCs.borderRightWidth;
+          span.style.borderStyle = 'solid';
+          span.textContent = inp.value || inp.placeholder || '';
+          box.appendChild(span);
+        } else {
+          const clone = cell.cloneNode(true);
+          clone.querySelectorAll('.col-resizer, .row-resizer').forEach(el => el.remove());
+          while (clone.firstChild) box.appendChild(clone.firstChild);
+        }
+
+        probe.appendChild(box);
+        const needed = Math.ceil(box.getBoundingClientRect().width + padX + borderX + 4);
+        if (needed > maxW) maxW = needed;
+      }
+    } finally {
+      probe.remove();
+    }
+
+    return Math.max(minW, Math.min(maxCap, maxW));
+  }
+
   function bindDragAndResize() {
     // 1. Board Card Drag
     document.querySelectorAll('.board-card').forEach(card => {
@@ -379,6 +436,7 @@
       card.addEventListener('drop', e => {
         if (dragState.kind !== 'board' || dragState.id === card.dataset.boardId) return;
         e.preventDefault();
+        clearDropIndicators();
         const rect = card.getBoundingClientRect();
         const after = e.clientY > rect.top + rect.height / 2;
         if (App.moveItemById(App.state.boards, dragState.id, card.dataset.boardId, after)) {
@@ -409,6 +467,9 @@
       tr.addEventListener('dragover', e => {
         if (dragState.kind !== 'row' || dragState.boardId !== boardId || dragState.id === rowId) return;
         e.preventDefault();
+        document.querySelectorAll('.drop-row-before, .drop-row-after').forEach(el => {
+          if (el !== tr) el.classList.remove('drop-row-before', 'drop-row-after');
+        });
         const rect = tr.getBoundingClientRect();
         const after = e.clientY > rect.top + rect.height / 2;
         tr.classList.toggle('drop-row-before', !after);
@@ -418,6 +479,7 @@
       tr.addEventListener('drop', e => {
         if (dragState.kind !== 'row' || dragState.boardId !== boardId || dragState.id === rowId) return;
         e.preventDefault();
+        clearDropIndicators();
         const rect = tr.getBoundingClientRect();
         const after = e.clientY > rect.top + rect.height / 2;
         const board = App.state.boards.find(b => b.id === boardId);
@@ -449,6 +511,9 @@
       th.addEventListener('dragover', e => {
         if (dragState.kind !== 'col' || dragState.boardId !== boardId || dragState.id === colId) return;
         e.preventDefault();
+        document.querySelectorAll('.drop-col-before, .drop-col-after').forEach(el => {
+          if (el !== th) el.classList.remove('drop-col-before', 'drop-col-after');
+        });
         const rect = th.getBoundingClientRect();
         const after = e.clientX > rect.left + rect.width / 2;
         th.classList.toggle('drop-col-before', !after);
@@ -458,6 +523,7 @@
       th.addEventListener('drop', e => {
         if (dragState.kind !== 'col' || dragState.boardId !== boardId || dragState.id === colId) return;
         e.preventDefault();
+        clearDropIndicators();
         const rect = th.getBoundingClientRect();
         const after = e.clientX > rect.left + rect.width / 2;
         const board = App.state.boards.find(b => b.id === boardId);
@@ -469,7 +535,7 @@
       });
     });
 
-    // 4. Column Edge Resize (3px 이상 드래그 시만 리사이즈 · 더블클릭 시 초기화)
+    // 4. Column Edge Resize (3px 이상 드래그 · 더블클릭 시 내용 딱 맞춤 ↔ 기본값 초기화 토글)
     document.querySelectorAll('.col-resizer').forEach(handle => {
       handle.addEventListener('mousedown', e => {
         e.preventDefault(); e.stopPropagation();
@@ -526,25 +592,51 @@
 
       handle.addEventListener('dblclick', e => {
         e.preventDefault(); e.stopPropagation();
+        const th = handle.closest('th');
+        const table = th?.closest('table');
         const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
-        if (!board) return;
+        if (!th || !table || !board) return;
+
+        const fitW = measureAutoFitWidth(table, th.cellIndex);
+        let curStored = 0;
+
         if (handle.dataset.resizeCorner) {
-          board.headerWidth = 0;
-        } else {
-          const colId = handle.dataset.resizeCol;
-          if (board.type === 'roster' && board.orientation === 'char-col') {
-            if (board.charMeta[colId]) board.charMeta[colId].width = 0;
-          } else {
-            const item = board.cols.find(c => c.id === colId);
-            if (item) item.width = 0;
-          }
+          curStored = Number(board.headerWidth) || 0;
+          const reset = curStored > 0 && Math.abs(curStored - fitW) <= 4;
+          board.headerWidth = reset ? 0 : fitW;
+          App.save(); App.renderBoards();
+          App.toast(reset
+            ? '첫 열 가로 폭을 기본값으로 초기화했습니다.'
+            : `첫 열을 내용에 맞췄습니다 (${fitW}px) · 다시 더블클릭 시 초기화`);
+          return;
         }
-        App.save(); App.renderBoards();
-        App.toast('열 가로 폭을 기본값으로 초기화했습니다.');
+
+        const colId = handle.dataset.resizeCol;
+        const isCharCol = board.type === 'roster' && board.orientation === 'char-col';
+        if (isCharCol) {
+          curStored = Number(board.charMeta[colId]?.width) || 0;
+          const reset = curStored > 0 && Math.abs(curStored - fitW) <= 4;
+          board.charMeta[colId] = board.charMeta[colId] || {};
+          board.charMeta[colId].width = reset ? 0 : fitW;
+          App.save(); App.renderBoards();
+          App.toast(reset
+            ? '열 가로 폭을 기본값으로 초기화했습니다.'
+            : `열을 내용에 맞췄습니다 (${fitW}px) · 다시 더블클릭 시 초기화`);
+        } else {
+          const item = board.cols.find(c => c.id === colId);
+          if (!item) return;
+          curStored = Number(item.width) || 0;
+          const reset = curStored > 0 && Math.abs(curStored - fitW) <= 4;
+          item.width = reset ? 0 : fitW;
+          App.save(); App.renderBoards();
+          App.toast(reset
+            ? '열 가로 폭을 기본값으로 초기화했습니다.'
+            : `열을 내용에 맞췄습니다 (${fitW}px) · 다시 더블클릭 시 초기화`);
+        }
       });
     });
 
-    // 5. Row Edge Resize (3px 이상 드래그 시만 리사이즈 · 더블클릭 시 초기화)
+    // 5. Row Edge Resize (3px 이상 드래그 · 더블클릭 시 자동 높이 초기화)
     document.querySelectorAll('.row-resizer').forEach(handle => {
       handle.addEventListener('mousedown', e => {
         e.preventDefault(); e.stopPropagation();
