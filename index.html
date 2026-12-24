@@ -1,518 +1,62 @@
-<!-- ... existing code ... -->
-      --accent-color: #5b8def;
-      --done-color: #38bdf8;
-      --done-bg: rgba(56, 189, 248, 0.12);
-      --mid-color: #84cc16;
-      --excluded-color: #64748b;
-      --danger-color: #ef4444;
-<!-- ... existing code ... -->
-    .check-box.checked {
-      background: var(--cell-accent, var(--done-color));
-      border-color: var(--cell-accent, var(--done-color));
-      color: #fff;
-    }
-    .check-box.mid {
-      background: transparent;
-      border-color: var(--mid-color);
-      color: var(--mid-color);
-      font-size: 15px;
-      line-height: 1;
-    }
-    .excluded-mark {
-<!-- ... existing code ... -->
-          <div class="shortcut-bar">
-            <span><strong>우클릭 / ⚙</strong>: 설정</span>
-            <span>·</span>
-            <span><strong>Alt+클릭</strong>: 중간 표시 (-)</span>
-            <span>·</span>
-            <span><strong>휠 / ±</strong>: 카운터 증감</span>
-          </div>
-<!-- ... existing code ... -->
-    <!-- 3. [원정대 & 직업] 탭 -->
-    <section id="tab-roster" class="tab-panel">
-      <div class="card" style="margin-bottom: 18px;">
-        <div class="card-header">
-          <h2 class="card-title">로스트아크 공식 Open API 연동 (원정대 불러오기 / 레벨 동기화)</h2>
-          <a href="https://developer-lostark.game.onstove.com" target="_blank" rel="noopener noreferrer" class="btn btn-sm">API 키 발급받기 ↗</a>
-        </div>
-        <p class="card-desc">발급받은 API 키는 외부 서버로 전송되지 않고 내 브라우저(localStorage)에만 저장됩니다.</p>
-        <div class="form-row" style="margin-bottom: 10px;">
-          <div class="form-group" style="flex: 2; min-width: 240px;">
-            <label class="form-label">Lost Ark API Key (JWT)</label>
-            <div class="form-row" style="gap: 6px; flex-wrap: nowrap;">
-              <input type="password" id="apiKeyInput" class="form-input" placeholder="eyJ0eXAiOiJKV1QiLCJhbGciOi..." />
-              <button type="button" class="btn btn-sm" id="toggleApiKeyBtn">보기</button>
-              <button type="button" class="btn btn-sm btn-primary" id="saveApiKeyBtn">저장</button>
-            </div>
-          </div>
-          <div class="form-group" style="flex: 1; min-width: 180px;">
-            <label class="form-label">대표 캐릭터명</label>
-            <div class="form-row" style="gap: 6px; flex-wrap: nowrap;">
-              <input type="text" id="repCharInput" class="form-input" placeholder="예: 달빛서머너" />
-              <button type="button" class="btn btn-sm btn-primary" id="fetchSiblingsBtn">원정대 불러오기</button>
-            </div>
-          </div>
-        </div>
-        <div class="form-row" style="justify-content: space-between; align-items: center;">
-          <div id="apiSyncStatus" style="font-size: 12.5px; color: var(--text-secondary);">API 키와 대표 캐릭터명을 입력하면 원정대 불러오기 및 레벨 동기화를 사용할 수 있습니다.</div>
-          <button type="button" class="btn btn-sm" id="syncLevelsBtn">↻ 등록된 캐릭터 레벨 동기화</button>
-        </div>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOA Custom To-Do | 로스트아크 커스텀 숙제 관리</title>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="js/core.js"></script>
+  <script defer src="js/render.js"></script>
+  <script defer src="js/menu-board.js"></script>
+  <script defer src="js/menu-roster.js"></script>
+  <script defer src="js/menu-cycles.js"></script>
+  <script defer src="js/menu-icons.js"></script>
+  <script defer src="js/menu-theme.js"></script>
+  <script defer src="js/menu-backup.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body class="density-normal">
+
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <span class="brand-badge">LA</span>
+        <span>로아 커스텀 숙제 관리</span>
       </div>
+      <div class="toolbar">
+        <button class="btn btn-primary" data-action="open-add-board">+ 표 추가</button>
+        <button class="btn" data-action="open-roster">원정대 / API</button>
+        <button class="btn" id="btn-sync-level" data-action="sync-levels">↻ 레벨 동기화</button>
+        <button class="btn" data-action="open-cycles">⏱ 리셋 주기</button>
+        <button class="btn" data-action="open-icons">🛡 직업 아이콘</button>
+        <button class="btn" data-action="open-theme">🎨 테마 / 밀도</button>
+        <button class="btn" data-action="open-backup">💾 백업 / 복원</button>
+      </div>
+    </div>
+    <div class="topbar-row">
+      <div class="timer-bar" id="timer-bar"></div>
+    </div>
+  </header>
 
-      <div class="section-grid">
-        <div class="card">
-<!-- ... existing code ... -->
-          <div class="toolbar-group" style="margin-bottom:14px;">
-            <button class="btn btn-primary" id="exportJsonBtn">JSON 파일 다운로드</button>
-            <button class="btn" id="copyJsonBtn">JSON 텍스트 복사</button>
-            <label class="btn" style="cursor:pointer;">
-              JSON 파일 업로드
-              <input type="file" id="importFileInput" accept=".json" style="display:none;" />
-            </label>
-          </div>
-          <label style="display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--text-secondary); margin-bottom:14px; cursor:pointer;">
-            <input type="checkbox" id="includeApiKeyBackup" />
-            <span>백업 파일/텍스트에 로아 API 키 포함 (공유 시 체크 해제 권장)</span>
-          </label>
-          <div class="form-group">
-<!-- ... existing code ... -->
-          accentColor: '#5b8def',
-          doneColor: '#38bdf8',
-          midColor: '#84cc16',
-          excludedColor: '#64748b'
-        }
-      },
-      {
-        id: 'midnight-blue',
-        name: '미드나잇 블루',
-        colors: {
-          bgApp: '#0b1120',
-          bgSurface: '#111a2e',
-          borderColor: '#233457',
-          textPrimary: '#e2e8f0',
-          textSecondary: '#8596b3',
-          accentColor: '#38bdf8',
-          doneColor: '#2dd4bf',
-          midColor: '#a3e635',
-          excludedColor: '#64748b'
-        }
-      },
-      {
-        id: 'clean-light',
-        name: '클린 라이트',
-        colors: {
-          bgApp: '#f3f5f9',
-          bgSurface: '#ffffff',
-          borderColor: '#dce1eb',
-          textPrimary: '#1d232e',
-          textSecondary: '#667085',
-          accentColor: '#3b6fe0',
-          doneColor: '#10b981',
-          midColor: '#65a30d',
-          excludedColor: '#94a3b8'
-        }
-      },
-      {
-        id: 'rose-dark',
-        name: '로즈 다크',
-        colors: {
-          bgApp: '#18131a',
-          bgSurface: '#231b26',
-          borderColor: '#3d3042',
-          textPrimary: '#f4edf7',
-          textSecondary: '#a694ad',
-          accentColor: '#e06c9f',
-          doneColor: '#f472b6',
-          midColor: '#facc15',
-          excludedColor: '#75667a'
-        }
-      },
-      {
-        id: 'forest-dark',
-        name: '포레스트 다크',
-        colors: {
-          bgApp: '#101714',
-          bgSurface: '#17221d',
-          borderColor: '#283b32',
-          textPrimary: '#e7f2ec',
-          textSecondary: '#8aa396',
-          accentColor: '#34d399',
-          doneColor: '#10b981',
-          midColor: '#a3e635',
-          excludedColor: '#60756b'
-        }
-      }
-    ];
+  <main class="main" id="boards-container"></main>
 
-    const COLOR_FIELDS = [
-      { key: 'bgApp', label: '전체 배경색' },
-      { key: 'bgSurface', label: '표/카드 배경색' },
-      { key: 'borderColor', label: '테두리색' },
-      { key: 'textPrimary', label: '기본 글자색' },
-      { key: 'textSecondary', label: '보조 글자색' },
-      { key: 'accentColor', label: '강조(Accent) 색상' },
-      { key: 'doneColor', label: '완료(체크 ✓) 색상' },
-      { key: 'midColor', label: '중간 표시(-) 색상' }
-    ];
-// ... existing code ...
-      return {
-        appTitle: 'ArkTodo',
-        density: 'normal', // 'compact' | 'normal' | 'relaxed'
-        fontSize: 14,
-        pauseAutoReset: false,
-        apiKey: '',
-        repCharName: '',
-        lastCheckTime: Date.now(),
-// ... existing code ...
-    function createEmptyState() {
-      return {
-        appTitle: 'ArkTodo',
-        density: 'normal',
-        fontSize: 14,
-        pauseAutoReset: false,
-        apiKey: '',
-        repCharName: '',
-        lastCheckTime: Date.now(),
-// ... existing code ...
-      root.style.setProperty('--accent-color', t.accentColor);
-      root.style.setProperty('--done-color', t.doneColor);
-      root.style.setProperty('--done-bg', hexToRgba(t.doneColor, light ? 0.14 : 0.13));
-      root.style.setProperty('--mid-color', t.midColor || '#84cc16');
-      root.style.setProperty('--excluded-color', t.excludedColor || '#64748b');
-// ... existing code ...
-    function resetCellValue(cell) {
-      if (!cell) return;
-      if (cell.type === 'checkbox') {
-        const cnt = cell.count || (cell.checks ? cell.checks.length : 1);
-        cell.checks = Array(cnt).fill(0);
-      } else if (cell.type === 'counter') {
-// ... existing code ...
-    function normalizeCheckVal(v) {
-      if (v === true || v === 1) return 1;
-      if (v === 2) return 2;
-      return 0;
-    }
+  <footer class="footer-help">
+    💡 <b>클릭</b>: 완료(✓) · <b>Alt+클릭 / 우클릭</b>: 중간 표시(-) · <b>카운터 클릭 후 휠</b>: 증감 · <b>표/행/열/셀 우클릭</b>: 개별 커스텀
+  </footer>
 
-    function isCellCompleted(cell) {
-      if (!cell || cell.excluded) return false;
-      if (cell.type === 'checkbox') return cell.checks && cell.checks.length > 0 && cell.checks.every(v => normalizeCheckVal(v) === 1);
-      if (cell.type === 'counter') return cell.max > 0 && (cell.value || 0) >= cell.max;
-      return false;
-    }
-// ... existing code ...
-              td.addEventListener('contextmenu', e => {
-                e.preventDefault();
-                const menuItems = [
-                  { label: '셀 세부 설정 (타입/주기/색상)', onClick: () => openCellModal(table, rItem.meta, col, cell) }
-                ];
-                if (cell.type === 'checkbox') {
-                  menuItems.push({
-                    label: '중간 표시 (-) 전환 (Alt+클릭)',
-                    onClick: () => {
-                      const cnt = Math.max(1, Math.min(5, cell.count || 1));
-                      cell.checks = Array.from({ length: cnt }, (_, i) => normalizeCheckVal(cell.checks && cell.checks[i]));
-                      const allMid = cell.checks.every(v => v === 2);
-                      cell.checks = cell.checks.map(() => (allMid ? 0 : 2));
-                      cell.excluded = false;
-                      saveState();
-                      renderTables();
-                    }
-                  });
-                }
-                menuItems.push(
-                  { label: cell.excluded ? '셀 제외 해제' : '셀 전체 제외(빗금) 표시', onClick: () => {
-                    cell.excluded = !cell.excluded;
-                    saveState();
-                    renderTables();
-                  }},
-                  { label: '이 셀 초기화', onClick: () => {
-                    resetCellValue(cell);
-                    saveState();
-                    renderTables();
-                  }}
-                );
-                openContextMenu(e.clientX, e.clientY, menuItems);
-              });
-// ... existing code ...
-      if (cell.type === 'checkbox') {
-        const cnt = Math.max(1, Math.min(5, cell.count || 1));
-        if (!Array.isArray(cell.checks) || cell.checks.length !== cnt) {
-          cell.checks = Array.from({ length: cnt }, (_, i) => normalizeCheckVal(cell.checks && cell.checks[i]));
-        } else {
-          cell.checks = cell.checks.map(normalizeCheckVal);
-        }
-        const group = document.createElement('div');
-        group.className = 'checkbox-group';
-        cell.checks.forEach((val, idx) => {
-          const box = document.createElement('span');
-          box.className = `check-box ${val === 1 ? 'checked' : val === 2 ? 'mid' : ''}`;
-          box.textContent = val === 1 ? '✓' : val === 2 ? '−' : '';
-          box.onclick = e => {
-            e.stopPropagation();
-            if (e.altKey) {
-              // 빈아크 방식: Alt+클릭으로 중간 표시(-) 토글
-              cell.checks[idx] = val === 2 ? 0 : 2;
-            } else {
-              // 일반 클릭: 미완(0) 또는 중간(2) -> 완료(1), 완료(1) -> 미완(0)
-              cell.checks[idx] = val === 1 ? 0 : 1;
-            }
-            saveState();
-            renderTables();
-          };
-          group.appendChild(box);
-        });
-        td.appendChild(group);
+  <div class="ctx-menu" id="ctx-menu"></div>
 
-        td.onclick = e => {
-          if (e.altKey) {
-            const allMid = cell.checks.every(v => v === 2);
-            cell.checks = cell.checks.map(() => (allMid ? 0 : 2));
-          } else if (cnt === 1) {
-            cell.checks[0] = cell.checks[0] === 1 ? 0 : 1;
-          } else {
-            const firstNotDone = cell.checks.findIndex(v => v !== 1);
-            if (firstNotDone !== -1) cell.checks[firstNotDone] = 1;
-            else cell.checks = cell.checks.map(() => 0);
-          }
-          saveState();
-          renderTables();
-        };
-        return;
-      }
-// ... existing code ...
-    function renderRosterTab() {
-      const apiKeyInput = document.getElementById('apiKeyInput');
-      const repCharInput = document.getElementById('repCharInput');
-      if (apiKeyInput) apiKeyInput.value = state.apiKey || '';
-      if (repCharInput) repCharInput.value = state.repCharName || '';
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal" id="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">설정</h3>
+        <button class="modal-close" data-action="close-modal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
 
-      const charList = document.getElementById('charList');
-// ... existing code ...
-    /* ==========================================================================
-       9-B. 로스트아크 공식 Open API 연동 (원정대 불러오기 / 레벨 동기화)
-       ========================================================================== */
-    function parseIlvlNum(str) {
-      return parseFloat(String(str || '0').replace(/,/g, '')) || 0;
-    }
-
-    function matchOrCreateClassId(className) {
-      if (!className) return state.classes[0]?.id || '';
-      const found = state.classes.find(c => c.name.trim() === className.trim());
-      if (found) return found.id;
-      const newCls = {
-        id: uid('cls'),
-        name: className.trim(),
-        iconType: 'svg',
-        iconValue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 12 12 22 2 12"/></svg>',
-        mono: true
-      };
-      state.classes.push(newCls);
-      return newCls.id;
-    }
-
-    async function fetchLostArkSiblings(charName) {
-      const apiKey = (state.apiKey || '').trim();
-      if (!apiKey) throw new Error('API 키를 먼저 입력하고 저장해 주세요.');
-      if (!charName) throw new Error('캐릭터명을 입력해 주세요.');
-
-      const url = `https://developer-lostark.game.onstove.com/characters/${encodeURIComponent(charName)}/siblings`;
-      let res;
-      try {
-        res = await fetch(url, {
-          method: 'GET',
-          headers: {
-            accept: 'application/json',
-            authorization: `bearer ${apiKey}`
-          }
-        });
-      } catch (err) {
-        throw new Error('네트워크 또는 CORS 오류가 발생했습니다. 인터넷 연결을 확인하거나 잠시 후 다시 시도해 주세요.');
-      }
-
-      if (res.status === 401) throw new Error('API 키 인증에 실패했습니다(401). 키가 올바른지 확인해 주세요.');
-      if (res.status === 429) throw new Error('API 호출 한도를 초과했습니다(429). 잠시 후 다시 시도해 주세요.');
-      if (!res.ok) throw new Error(`API 요청 오류 (HTTP ${res.status})`);
-
-      const data = await res.json();
-      if (!Array.isArray(data) || data.length === 0) {
-        throw new Error(`'${charName}' 캐릭터의 원정대 정보를 찾을 수 없습니다.`);
-      }
-      return data;
-    }
-
-    async function handleFetchSiblings() {
-      const statusEl = document.getElementById('apiSyncStatus');
-      const repName = document.getElementById('repCharInput').value.trim();
-      state.repCharName = repName;
-      saveState();
-
-      statusEl.textContent = `'${repName}' 원정대 정보를 불러오는 중...`;
-      try {
-        const siblings = await fetchLostArkSiblings(repName);
-        siblings.sort((a, b) => parseIlvlNum(b.ItemAvgLevel || b.ItemMaxLevel) - parseIlvlNum(a.ItemAvgLevel || a.ItemMaxLevel));
-        statusEl.textContent = `총 ${siblings.length}개의 캐릭터를 불러왔습니다.`;
-        openImportSiblingsModal(siblings);
-      } catch (err) {
-        statusEl.textContent = `오류: ${err.message}`;
-        showToast(err.message);
-      }
-    }
-
-    function openImportSiblingsModal(siblings) {
-      const wrap = document.createElement('div');
-      wrap.innerHTML = `
-        <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px;">등록하거나 업데이트할 캐릭터를 선택하세요. (이미 등록된 캐릭터는 레벨/직업이 최신화됩니다)</p>
-        <div class="item-list" style="max-height:360px; overflow-y:auto;" id="siblingsList"></div>
-      `;
-      const list = wrap.querySelector('#siblingsList');
-      siblings.forEach((s, idx) => {
-        const ilvl = s.ItemAvgLevel || s.ItemMaxLevel || '0';
-        const row = document.createElement('label');
-        row.className = 'list-row';
-        row.style.cursor = 'pointer';
-        row.innerHTML = `
-          <div class="list-row-left">
-            <input type="checkbox" value="${idx}" ${idx < 6 ? 'checked' : ''} />
-            <div>
-              <div class="list-row-title">${escapeHtml(s.CharacterName)} <span class="badge">${escapeHtml(s.ServerName || '')}</span></div>
-              <div class="list-row-sub">${escapeHtml(s.CharacterClassName || '')} · Lv.${escapeHtml(ilvl)}</div>
-            </div>
-          </div>
-        `;
-        list.appendChild(row);
-      });
-
-      openModal('원정대 캐릭터 선택 등록', wrap, [
-        { label: '취소', onClick: closeModal },
-        {
-          label: '선택 캐릭터 등록/갱신',
-          className: 'btn-primary',
-          onClick: () => {
-            const checkedIdx = Array.from(list.querySelectorAll('input:checked')).map(i => parseInt(i.value, 10));
-            let added = 0, updated = 0;
-            checkedIdx.forEach(i => {
-              const s = siblings[i];
-              const ilvl = String(s.ItemAvgLevel || s.ItemMaxLevel || '').replace(/,/g, '');
-              const classId = matchOrCreateClassId(s.CharacterClassName);
-              const existing = state.characters.find(c => c.name === s.CharacterName);
-              if (existing) {
-                existing.ilvl = ilvl;
-                existing.classId = classId;
-                updated++;
-              } else {
-                state.characters.push({
-                  id: uid('char'),
-                  name: s.CharacterName,
-                  classId,
-                  ilvl,
-                  gold: state.characters.length < 6
-                });
-                added++;
-              }
-            });
-            saveState();
-            renderRosterTab();
-            renderTables();
-            closeModal();
-            showToast(`원정대 반영 완료 (신규 ${added}명, 갱신 ${updated}명)`);
-          }
-        }
-      ]);
-    }
-
-    async function handleSyncLevels() {
-      const statusEl = document.getElementById('apiSyncStatus');
-      if (!state.characters.length) return showToast('동기화할 캐릭터가 없습니다.');
-
-      const targetName = (state.repCharName || state.characters[0].name || '').trim();
-      statusEl.textContent = '로아 API로 캐릭터 레벨 동기화 중...';
-      try {
-        const siblings = await fetchLostArkSiblings(targetName);
-        const map = new Map(siblings.map(s => [s.CharacterName, s]));
-        const changes = [];
-
-        state.characters.forEach(ch => {
-          const info = map.get(ch.name);
-          if (!info) return;
-          const newIlvl = String(info.ItemAvgLevel || info.ItemMaxLevel || '').replace(/,/g, '');
-          if (newIlvl && ch.ilvl !== newIlvl) {
-            changes.push(`${ch.name}: Lv.${ch.ilvl || '0'} → Lv.${newIlvl}`);
-            ch.ilvl = newIlvl;
-          }
-          if (info.CharacterClassName) {
-            ch.classId = matchOrCreateClassId(info.CharacterClassName);
-          }
-        });
-
-        saveState();
-        renderRosterTab();
-        renderTables();
-
-        if (changes.length > 0) {
-          const summary = `레벨 동기화 완료: ${changes.join(', ')}`;
-          statusEl.textContent = summary;
-          showToast(summary);
-        } else {
-          statusEl.textContent = '모든 캐릭터가 이미 최신 레벨입니다.';
-          showToast('모든 캐릭터가 이미 최신 레벨입니다.');
-        }
-      } catch (err) {
-        statusEl.textContent = `동기화 실패: ${err.message}`;
-        showToast(err.message);
-      }
-    }
-
-    /* ==========================================================================
-       10. [테마/색상] 탭 렌더링
-       ========================================================================== */
-// ... existing code ...
-      document.getElementById('addCycleBtn').onclick = () => openCycleModal();
-      document.getElementById('addCharBtn').onclick = () => openCharModal();
-      document.getElementById('addClassBtn').onclick = () => openClassModal();
-
-      // 로아 공식 API 이벤트
-      document.getElementById('toggleApiKeyBtn').onclick = () => {
-        const inp = document.getElementById('apiKeyInput');
-        const btn = document.getElementById('toggleApiKeyBtn');
-        const isPw = inp.type === 'password';
-        inp.type = isPw ? 'text' : 'password';
-        btn.textContent = isPw ? '숨기기' : '보기';
-      };
-      document.getElementById('saveApiKeyBtn').onclick = () => {
-        state.apiKey = document.getElementById('apiKeyInput').value.trim();
-        state.repCharName = document.getElementById('repCharInput').value.trim();
-        saveState();
-        showToast('API 키를 브라우저에 저장했습니다.');
-      };
-      document.getElementById('fetchSiblingsBtn').onclick = handleFetchSiblings;
-      document.getElementById('syncLevelsBtn').onclick = handleSyncLevels;
-// ... existing code ...
-      // 백업/복원
-      const buildExportJson = () => {
-        const includeKey = document.getElementById('includeApiKeyBackup')?.checked;
-        const clone = JSON.parse(JSON.stringify(state));
-        if (!includeKey) clone.apiKey = '';
-        return JSON.stringify(clone, null, 2);
-      };
-
-      document.getElementById('exportJsonBtn').onclick = () => {
-        const blob = new Blob([buildExportJson()], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `arktodo_backup_${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('JSON 백업 파일을 다운로드했습니다.');
-      };
-
-      document.getElementById('copyJsonBtn').onclick = () => {
-        const ta = document.createElement('textarea');
-        ta.value = buildExportJson();
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-        showToast('JSON 텍스트를 클립보드에 복사했습니다.');
-      };
-// ... existing code ...
+  <div class="toast-wrap" id="toast-wrap"></div>
+</body>
+</html>
