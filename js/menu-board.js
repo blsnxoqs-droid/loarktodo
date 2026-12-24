@@ -19,31 +19,6 @@
     });
   }
 
-  function compressImageToDataUrl(file, maxSize = 64) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('이미지 파일을 읽을 수 없습니다.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('올바른 이미지 파일이 아닙니다.'));
-        img.onload = () => {
-          const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
-          const w = Math.max(1, Math.round((img.width || maxSize) * scale));
-          const h = Math.max(1, Math.round((img.height || maxSize) * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.clearRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/png'));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
   function renderOrientOptions(type, selected) {
     if (type === 'roster') {
       return `
@@ -314,6 +289,21 @@
     body.querySelector('#ax_q_paste_cell')?.addEventListener('click', () => { App.pasteCellToAxis?.(boardId, axis, itemId, true); App.closeModal(); });
   }
 
+  function buildIconPaletteHtml(selectedVal) {
+    const list = App.state.customIcons || [];
+    const cur = String(selectedVal || '').trim();
+    const noneBtn = `<button type="button" class="icon-tile is-none ${!cur ? 'active' : ''}" data-pick-icon="" title="아이콘 없음">⊘</button>`;
+    if (!list.length) {
+      return `${noneBtn}<span class="icon-palette-empty">보관함이 비어 있습니다. 아래 <b>✨ 보관함 관리</b>에서 아이콘을 모아두세요.</span>`;
+    }
+    const tiles = list.map(ic => `
+      <button type="button" class="icon-tile ${cur === ic.value ? 'active' : ''}" data-pick-icon="${App.esc(ic.id)}" title="${App.esc(ic.name || '아이콘')}">
+        ${App.renderAxisIcon?.(ic.value, ic.colorMode) || ''}
+      </button>
+    `).join('');
+    return noneBtn + tiles;
+  }
+
   App.openAxisModal = (boardId, axis, itemId) => {
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
@@ -389,12 +379,17 @@
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
         <div class="field" style="max-width:155px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
       </div>
+
       <div class="field">
-        <label>제목칸 아이콘 (이미지 URL · 이모지 · 파일 업로드 64px 자동 압축)</label>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <label>제목칸 아이콘 (보관함 클릭 선택 · 직접 입력)</label>
+          <button type="button" class="btn btn-sm" id="ax_open_lib">✨ 보관함 관리</button>
+        </div>
+        <div class="icon-palette" id="ax_icon_palette">${buildIconPaletteHtml(curIcon)}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
           <div class="axis-icon-preview" id="ax_icon_preview">${App.renderAxisIcon?.(curIcon, curIconMode) || '<span style="opacity:.35;font-size:0.78em;">없음</span>'}</div>
-          <input class="input" id="ax_icon" value="${App.esc(curIcon)}" placeholder="이미지 URL 또는 이모지 (예: ⚔, 🪙)" style="flex:2;min-width:160px;" />
-          <select class="select" id="ax_icon_mode" style="width:auto;min-width:105px;">
+          <input class="input" id="ax_icon" value="${App.esc(curIcon)}" placeholder="이미지 URL 또는 이모지 직접 입력" style="flex:2;min-width:140px;" />
+          <select class="select" id="ax_icon_mode" style="width:auto;min-width:100px;">
             <option value="original" ${curIconMode === 'original' ? 'selected' : ''}>원본 색상</option>
             <option value="mono" ${curIconMode === 'mono' ? 'selected' : ''}>테마 단색</option>
             <option value="invert-dark" ${curIconMode === 'invert-dark' ? 'selected' : ''}>다크 반전</option>
@@ -402,9 +397,10 @@
           </select>
           <input type="file" id="ax_icon_file" accept="image/*" style="display:none;" />
           <button type="button" class="btn btn-sm" id="ax_icon_upload">📁 업로드</button>
-          <button type="button" class="btn btn-sm" id="ax_icon_clear">초기화</button>
+          <button type="button" class="btn btn-sm" id="ax_icon_save_lib" title="현재 아이콘을 보관함에 저장">💾 보관함 저장</button>
         </div>
       </div>
+
       ${App.buildColorField('ax_color', item.color || '', `${axisKo} 색상 (${axis === 'row' ? '글씨' : '상단선 · 글씨'} + ${axisKo} 전체 셀 적용)`)}
       ${App.buildColorField('ax_cell_color', item.cellColor || '', `셀 색상 따로 지정 (비우면 위 ${axisKo} 색상 적용)`)}
       ${showDefault ? `
@@ -435,31 +431,69 @@
         App.bindColorField(body, 'ax_color');
         App.bindColorField(body, 'ax_cell_color');
 
+        const paletteEl = body.querySelector('#ax_icon_palette');
         const iconInp = body.querySelector('#ax_icon');
         const iconModeSel = body.querySelector('#ax_icon_mode');
         const iconPrev = body.querySelector('#ax_icon_preview');
         const iconFile = body.querySelector('#ax_icon_file');
 
-        const refreshIconPreview = () => {
-          const html = App.renderAxisIcon?.(iconInp.value, iconModeSel.value);
+        const refreshIconUI = () => {
+          const val = iconInp.value.trim();
+          const html = App.renderAxisIcon?.(val, iconModeSel.value);
           iconPrev.innerHTML = html || '<span style="opacity:.35;font-size:0.78em;">없음</span>';
+          paletteEl.innerHTML = buildIconPaletteHtml(val);
+          bindPaletteClicks();
         };
-        iconInp.addEventListener('input', refreshIconPreview);
-        iconModeSel.addEventListener('change', refreshIconPreview);
+
+        function bindPaletteClicks() {
+          paletteEl.querySelectorAll('[data-pick-icon]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.pickIcon;
+              if (!id) {
+                iconInp.value = '';
+                iconModeSel.value = 'original';
+              } else {
+                const found = (App.state.customIcons || []).find(x => x.id === id);
+                if (!found) return;
+                iconInp.value = found.value;
+                iconModeSel.value = found.colorMode || 'original';
+              }
+              refreshIconUI();
+            });
+          });
+        }
+        bindPaletteClicks();
+
+        iconInp.addEventListener('input', refreshIconUI);
+        iconModeSel.addEventListener('change', refreshIconUI);
         body.querySelector('#ax_icon_upload').addEventListener('click', () => iconFile.click());
-        body.querySelector('#ax_icon_clear').addEventListener('click', () => {
-          iconInp.value = '';
-          iconModeSel.value = 'original';
-          refreshIconPreview();
+        body.querySelector('#ax_open_lib').addEventListener('click', () => {
+          App.openIconsModal?.({
+            tab: 'custom',
+            onReturn: () => App.openAxisModal(boardId, axis, itemId)
+          });
         });
+
+        body.querySelector('#ax_icon_save_lib').addEventListener('click', () => {
+          const val = iconInp.value.trim();
+          if (!val) return App.toast('먼저 아이콘 URL·이모지 입력 또는 업로드를 해주세요.', true);
+          const lib = App.state.customIcons;
+          if (lib.some(x => x.value === val)) return App.toast('이미 보관함에 있는 아이콘입니다.');
+          const labelName = body.querySelector('#ax_label').value.trim() || '아이콘';
+          lib.push({ id: App.uid('ic'), name: labelName, value: val, colorMode: iconModeSel.value || 'original' });
+          App.save();
+          refreshIconUI();
+          App.toast(`"${labelName}" 아이콘을 보관함에 저장했습니다.`);
+        });
+
         iconFile.addEventListener('change', async () => {
           const file = iconFile.files?.[0];
           iconFile.value = '';
           if (!file) return;
           try {
-            iconInp.value = await compressImageToDataUrl(file, 64);
-            refreshIconPreview();
-            App.toast('아이콘 이미지를 64px로 압축해 적용했습니다.');
+            iconInp.value = await App.compressIconFile(file, 48);
+            refreshIconUI();
+            App.toast('아이콘 이미지를 48px로 압축해 적용했습니다.');
           } catch (err) {
             App.toast(err.message || '이미지 처리에 실패했습니다.', true);
           }

@@ -42,7 +42,7 @@
   App.makeBadgeSvg = (abbr, color) =>
     `<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="${color}" fill-opacity="0.18" stroke="${color}" stroke-width="2"/><text x="16" y="20.5" text-anchor="middle" font-size="11.5" font-weight="800" fill="${color}" font-family="sans-serif">${abbr}</text></svg>`;
 
-  const DEFAULT_CLASSES = [
+  App.DEFAULT_CLASSES = [
     ['버서커', '버', '#ef4444'], ['디스트로이어', '디', '#f97316'], ['워로드', '워', '#eab308'],
     ['홀리나이트', '홀', '#facc15'], ['슬레이어', '슬', '#dc2626'], ['발키리', '발', '#fbbf24'],
     ['배틀마스터', '배', '#38bdf8'], ['인파이터', '인', '#22c55e'], ['기공사', '기', '#60a5fa'],
@@ -54,13 +54,13 @@
     ['도화가', '도', '#f9a8d4'], ['기상술사', '기', '#93c5fd'], ['환수사', '환', '#86efac']
   ];
 
-  function buildDefaultIcons() {
+  App.buildDefaultIcons = () => {
     const map = {};
-    DEFAULT_CLASSES.forEach(([name, abbr, color]) => {
+    App.DEFAULT_CLASSES.forEach(([name, abbr, color]) => {
       map[name] = { type: 'svg', value: App.makeBadgeSvg(abbr, color), colorMode: 'original' };
     });
     return map;
-  }
+  };
 
   /* Utilities */
   App.uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -69,6 +69,33 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   App.fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+
+  App.compressIconFile = (file, maxSize = 48) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('이미지 파일을 읽을 수 없습니다.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('올바른 이미지 파일이 아닙니다.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+        const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL('image/webp', 0.88));
+        } catch {
+          resolve(canvas.toDataURL('image/png'));
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 
   App.moveItemById = (arr, fromId, toId, insertAfter = false) => {
     if (!Array.isArray(arr) || fromId === toId) return false;
@@ -191,7 +218,8 @@
         { id: 'weekly', name: '주간 (수 06시)', type: 'weekly', time: '06:00', days: [3], lastAppliedAt: now },
         { id: 'none', name: '무기한', type: 'none', time: '06:00', lastAppliedAt: now }
       ],
-      classIcons: buildDefaultIcons(),
+      classIcons: App.buildDefaultIcons(),
+      customIcons: [],
       characters: [
         { id: 'ch_1', name: '아크라시아전사', className: '슬레이어', itemLevel: '1,680.00', combatPower: '', server: '루페온', isGold: true, hidden: false, memo: '' },
         { id: 'ch_2', name: '빛의선율', className: '바드', itemLevel: '1,660.00', combatPower: '', server: '루페온', isGold: true, hidden: false, memo: '' },
@@ -239,6 +267,7 @@
     s.theme.colors = Object.assign({}, def.theme.colors, raw?.theme?.colors || {});
     if (!Array.isArray(s.cycles) || !s.cycles.length) s.cycles = def.cycles;
     if (!s.classIcons || typeof s.classIcons !== 'object') s.classIcons = def.classIcons;
+    if (!Array.isArray(s.customIcons)) s.customIcons = [];
     if (!Array.isArray(s.characters)) s.characters = [];
     s.characters.forEach(c => { if (c.memo === undefined) c.memo = ''; });
     if (!Array.isArray(s.boards)) s.boards = [];
@@ -380,11 +409,9 @@
     return board.cells[key];
   };
 
-  // 색상 상속: 개별 셀 → 행 셀색 → 행색(행 전체) → 열 셀색 → 열색(열 전체) → 표 셀색
   App.getEffectiveCellColor = (board, row, col, cell) =>
     cell?.cellColor || row?.cellColor || row?.color || col?.cellColor || col?.color || board.cellColor || '';
 
-  // 주기 상속: 셀 → 행 → 열 → 표
   App.getEffectiveCycleId = (board, row, col, cell) =>
     cell?.cycleId || row?.cycleId || col?.cycleId || board.cycleId || 'none';
 
