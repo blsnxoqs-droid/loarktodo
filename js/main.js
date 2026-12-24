@@ -224,6 +224,8 @@
       const m = board.charMeta?.[itemId] || {};
       meta = {
         label: '',
+        icon: '',
+        iconMode: 'original',
         color: m.color || '',
         cellColor: m.cellColor || '',
         cycleId: m.cycleId || '',
@@ -236,6 +238,8 @@
       if (!raw) return;
       meta = {
         label: raw.label || '',
+        icon: raw.icon || '',
+        iconMode: raw.iconMode || 'original',
         color: raw.color || '',
         cellColor: raw.cellColor || '',
         cycleId: raw.cycleId || '',
@@ -322,7 +326,11 @@
       const target = rawArr.find(x => x.id === targetId);
       if (!target) return;
 
-      if (!snap.isChar && snap.meta.label) target.label = snap.meta.label;
+      if (!snap.isChar) {
+        if (snap.meta.label) target.label = snap.meta.label;
+        target.icon = snap.meta.icon || '';
+        target.iconMode = snap.meta.iconMode || 'original';
+      }
       target.color = snap.meta.color;
       target.cellColor = snap.meta.cellColor;
       target.cycleId = snap.meta.cycleId;
@@ -394,6 +402,8 @@
     const newItem = {
       id: App.uid(axis === 'row' ? 'r' : 'c'),
       label: snap.meta.label || snap.sourceLabel || '복사된 항목',
+      icon: snap.meta.icon || '',
+      iconMode: snap.meta.iconMode || 'original',
       color: snap.meta.color || '',
       cellColor: snap.meta.cellColor || '',
       cycleId: snap.meta.cycleId || ''
@@ -693,7 +703,7 @@
       const isTaskAxis = b.orientation === 'char-col';
       const name = prompt(isTaskAxis ? '추가할 행(숙제) 이름:' : '추가할 행 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.rows.length + 1}`);
       if (!name || !name.trim()) return;
-      const rowItem = { id: App.uid('r'), label: name.trim(), color: '', cellColor: '', cycleId: '', height: 0 };
+      const rowItem = { id: App.uid('r'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
       if (isTaskAxis) rowItem.defaultCell = { type: 'checkbox', count: 1 };
       b.rows.push(rowItem);
       App.save(); App.renderAll();
@@ -704,7 +714,7 @@
       const isTaskAxis = b.orientation !== 'char-col';
       const name = prompt(isTaskAxis ? '추가할 열(숙제) 이름:' : '추가할 열 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.cols.length + 1}`);
       if (!name || !name.trim()) return;
-      const colItem = { id: App.uid('c'), label: name.trim(), color: '', cellColor: '', cycleId: '', width: 0 };
+      const colItem = { id: App.uid('c'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
       if (isTaskAxis) colItem.defaultCell = { type: 'checkbox', count: 1 };
       b.cols.push(colItem);
       App.save(); App.renderAll();

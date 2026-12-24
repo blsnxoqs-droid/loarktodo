@@ -44,6 +44,22 @@
     return `<span class="class-icon-box ${cls}" ${titleAttr}>${inner}</span>`;
   };
 
+  App.renderAxisIcon = (icon, colorMode = 'original') => {
+    const val = String(icon || '').trim();
+    if (!val) return '';
+    const cls = colorMode === 'mono' ? 'icon-mono'
+      : colorMode === 'invert-dark' ? 'icon-invert-dark'
+      : colorMode === 'invert-light' ? 'icon-invert-light' : '';
+
+    if (val.startsWith('<svg')) {
+      return `<span class="axis-icon-box ${cls}">${val}</span>`;
+    }
+    if (/^(https?:\/\/|data:image\/|\/|\.\/|\.\.\/)/i.test(val)) {
+      return `<span class="axis-icon-box ${cls}"><img src="${App.esc(val)}" alt="" loading="lazy" /></span>`;
+    }
+    return `<span class="axis-icon-box axis-icon-emoji">${App.esc(val)}</span>`;
+  };
+
   function renderCharBadge(char, centered = false) {
     const star = char.isGold ? `<span class="gold-star" title="골드 획득 캐릭터">★</span>` : '';
     const lvlHtml = char.itemLevel ? `<div class="char-sub">Lv.${App.esc(char.itemLevel)}</div>` : '';
@@ -262,7 +278,7 @@
           const inner = col.isChar
             ? renderCharBadge(col.char, true)
             : `<div class="col-header-inner">
-                <span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span>
+                <div class="axis-col-top">${App.renderAxisIcon(col.icon, col.iconMode)}<span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span></div>
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
@@ -279,7 +295,7 @@
           const rowHStyle = Number(row.height) > 0 ? `height:${Number(row.height)}px;` : '';
           const rh = row.isChar
             ? renderCharBadge(row.char, false)
-            : `<div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div>`;
+            : `<div class="axis-header-row">${App.renderAxisIcon(row.icon, row.iconMode)}<div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${getHeaderGoldPill(row)}${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div></div>`;
 
           const tds = cols.map(col => {
             const cell = App.getResolvedCell(board, row, col);
@@ -348,7 +364,6 @@
       .forEach(el => el.classList.remove('drag-over', 'drop-row-before', 'drop-row-after', 'drop-col-before', 'drop-col-after', 'dragging'));
   }
 
-  // 열(제목칸 포함)의 실제 내용물 너비 측정 (최대 360px 상한)
   function measureAutoFitWidth(table, colIdx) {
     const minW = colIdx === 0 ? 60 : 46;
     const maxCap = 360;

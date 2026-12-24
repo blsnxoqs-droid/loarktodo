@@ -19,6 +19,31 @@
     });
   }
 
+  function compressImageToDataUrl(file, maxSize = 64) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('이미지 파일을 읽을 수 없습니다.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('올바른 이미지 파일이 아닙니다.'));
+        img.onload = () => {
+          const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxSize) * scale));
+          const h = Math.max(1, Math.round((img.height || maxSize) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function renderOrientOptions(type, selected) {
     if (type === 'roster') {
       return `
@@ -145,17 +170,17 @@
             let initCols = [];
             if (type === 'roster') {
               if (orientation === 'char-col') {
-                initRows = [{ id: App.uid('r'), label: '숙제 1', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initRows = [{ id: App.uid('r'), label: '숙제 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               } else {
-                initCols = [{ id: App.uid('c'), label: '숙제 1', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '숙제 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               }
             } else {
               if (orientation === 'char-col') {
-                initRows = [{ id: App.uid('r'), label: '진행', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
-                initCols = [{ id: App.uid('c'), label: '항목 1', color: '', cellColor: '', cycleId: '', width: 0 }];
+                initRows = [{ id: App.uid('r'), label: '진행', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '항목 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 }];
               } else {
-                initRows = [{ id: App.uid('r'), label: '항목 1', color: '', cellColor: '', cycleId: '', height: 0 }];
-                initCols = [{ id: App.uid('c'), label: '진행', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initRows = [{ id: App.uid('r'), label: '항목 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 }];
+                initCols = [{ id: App.uid('c'), label: '진행', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               }
             }
 
@@ -321,7 +346,7 @@
               <input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" />
             </div>
           </div>
-          ${App.buildColorField('ax_color', meta.color || '', `${axisKo} 색상 (구분선 · 이름 + ${axisKo} 전체 셀 적용)`)}
+          ${App.buildColorField('ax_color', meta.color || '', `${axisKo} 색상 (${axis === 'row' ? '이름' : '상단선 · 이름'} + ${axisKo} 전체 셀 적용)`)}
           ${App.buildColorField('ax_cell_color', meta.cellColor || '', `셀 색상 따로 지정 (비우면 위 ${axisKo} 색상 적용)`)}
         `,
         footerHtml: `<button class="btn" data-action="close-modal">취소</button><button class="btn btn-primary" id="ax_save">저장</button>`,
@@ -354,6 +379,8 @@
     const def = item.defaultCell || { type: 'checkbox', count: 1, step: 1, goal: 0, clearOnReset: true };
     const showDefault = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
+    const curIcon = item.icon || '';
+    const curIconMode = item.iconMode || 'original';
 
     const bodyHtml = `
       ${buildAxisQuickBar(axisKo, false)}
@@ -362,7 +389,23 @@
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
         <div class="field" style="max-width:155px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
       </div>
-      ${App.buildColorField('ax_color', item.color || '', `${axisKo} 색상 (${axis === 'row' ? '왼쪽 세로선' : '상단선'} · 글씨 + ${axisKo} 전체 셀 적용)`)}
+      <div class="field">
+        <label>제목칸 아이콘 (이미지 URL · 이모지 · 파일 업로드 64px 자동 압축)</label>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="axis-icon-preview" id="ax_icon_preview">${App.renderAxisIcon?.(curIcon, curIconMode) || '<span style="opacity:.35;font-size:0.78em;">없음</span>'}</div>
+          <input class="input" id="ax_icon" value="${App.esc(curIcon)}" placeholder="이미지 URL 또는 이모지 (예: ⚔, 🪙)" style="flex:2;min-width:160px;" />
+          <select class="select" id="ax_icon_mode" style="width:auto;min-width:105px;">
+            <option value="original" ${curIconMode === 'original' ? 'selected' : ''}>원본 색상</option>
+            <option value="mono" ${curIconMode === 'mono' ? 'selected' : ''}>테마 단색</option>
+            <option value="invert-dark" ${curIconMode === 'invert-dark' ? 'selected' : ''}>다크 반전</option>
+            <option value="invert-light" ${curIconMode === 'invert-light' ? 'selected' : ''}>라이트 반전</option>
+          </select>
+          <input type="file" id="ax_icon_file" accept="image/*" style="display:none;" />
+          <button type="button" class="btn btn-sm" id="ax_icon_upload">📁 업로드</button>
+          <button type="button" class="btn btn-sm" id="ax_icon_clear">초기화</button>
+        </div>
+      </div>
+      ${App.buildColorField('ax_color', item.color || '', `${axisKo} 색상 (${axis === 'row' ? '글씨' : '상단선 · 글씨'} + ${axisKo} 전체 셀 적용)`)}
       ${App.buildColorField('ax_cell_color', item.cellColor || '', `셀 색상 따로 지정 (비우면 위 ${axisKo} 색상 적용)`)}
       ${showDefault ? `
         <div class="field">
@@ -391,6 +434,37 @@
         bindAxisQuickBar(body, boardId, axis, itemId);
         App.bindColorField(body, 'ax_color');
         App.bindColorField(body, 'ax_cell_color');
+
+        const iconInp = body.querySelector('#ax_icon');
+        const iconModeSel = body.querySelector('#ax_icon_mode');
+        const iconPrev = body.querySelector('#ax_icon_preview');
+        const iconFile = body.querySelector('#ax_icon_file');
+
+        const refreshIconPreview = () => {
+          const html = App.renderAxisIcon?.(iconInp.value, iconModeSel.value);
+          iconPrev.innerHTML = html || '<span style="opacity:.35;font-size:0.78em;">없음</span>';
+        };
+        iconInp.addEventListener('input', refreshIconPreview);
+        iconModeSel.addEventListener('change', refreshIconPreview);
+        body.querySelector('#ax_icon_upload').addEventListener('click', () => iconFile.click());
+        body.querySelector('#ax_icon_clear').addEventListener('click', () => {
+          iconInp.value = '';
+          iconModeSel.value = 'original';
+          refreshIconPreview();
+        });
+        iconFile.addEventListener('change', async () => {
+          const file = iconFile.files?.[0];
+          iconFile.value = '';
+          if (!file) return;
+          try {
+            iconInp.value = await compressImageToDataUrl(file, 64);
+            refreshIconPreview();
+            App.toast('아이콘 이미지를 64px로 압축해 적용했습니다.');
+          } catch (err) {
+            App.toast(err.message || '이미지 처리에 실패했습니다.', true);
+          }
+        });
+
         const ctype = body.querySelector('#ax_ctype');
         if (ctype) {
           ctype.addEventListener('change', () => syncCellConfigVisibility(body, 'ax', ctype.value));
@@ -404,6 +478,8 @@
         });
         footer.querySelector('#ax_save').addEventListener('click', () => {
           item.label = body.querySelector('#ax_label').value.trim() || item.label;
+          item.icon = iconInp.value.trim();
+          item.iconMode = iconModeSel.value || 'original';
           item.cycleId = body.querySelector('#ax_cycle').value;
           item.color = body.querySelector('#ax_color_text').value.trim();
           item.cellColor = body.querySelector('#ax_cell_color_text').value.trim();

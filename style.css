@@ -202,12 +202,7 @@ th.drop-col-after { box-shadow: inset -3px 0 0 0 var(--accent); }
 }
 .measure-probe .cb-group { flex-wrap: nowrap !important; }
 
-/* Row & Column Accent Line */
-table.todo-table tbody th.row-header.has-row-accent { padding-left: calc(var(--cell-px) + 5px); }
-table.todo-table tbody th.row-header.has-row-accent::before {
-  content: ''; position: absolute; left: 0; top: 4px; bottom: 4px;
-  width: 3.5px; border-radius: 0 3px 3px 0; background: var(--row-accent);
-}
+/* Row & Column Accent (행 세로 막대 제거 · 글자 색상 유지) */
 table.todo-table tbody th.row-header.has-row-accent .row-label-text,
 table.todo-table tbody th.row-header.has-row-accent .char-name { color: var(--row-accent); }
 
@@ -217,6 +212,23 @@ table.todo-table thead th.has-col-accent::before {
 }
 table.todo-table thead th.has-col-accent .col-label-text,
 table.todo-table thead th.has-col-accent .char-name { color: var(--col-accent); }
+
+/* Axis Title Icon */
+.axis-header-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.axis-col-top { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-width: 0; }
+.axis-icon-box {
+  width: var(--class-icon-size); height: var(--class-icon-size); flex-shrink: 0;
+  border-radius: 5px; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.axis-icon-box img, .axis-icon-box svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.axis-icon-emoji { font-size: calc(var(--class-icon-size) * 0.78); line-height: 1; }
+.axis-icon-preview {
+  width: 32px; height: 32px; flex-shrink: 0; border-radius: 6px;
+  border: 1px solid var(--border-color); background: var(--bg-main);
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.axis-icon-preview .axis-icon-box { width: 24px; height: 24px; }
 
 table.todo-table tr.char-dimmed, table.todo-table th.char-dimmed, table.todo-table td.char-dimmed { opacity: 0.42; }
 table.todo-table .gold-summary-cell {
