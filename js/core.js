@@ -199,32 +199,32 @@
       ],
       boards: [
         {
-          id: 'bd_roster_1', title: '원정대 일일 · 주간 숙제', type: 'roster', orientation: 'char-row',
-          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: true, charMeta: {}, rows: [],
-          cols: [
-            { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '', cycleId: 'daily', width: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0, defaultCell: { type: 'counter', step: 100, goal: 600, showGauge: true } },
-            { id: 'c_r1', label: '레이드 1', color: '#a855f7', cellColor: '', cycleId: 'weekly', width: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
-            { id: 'c_r2', label: '레이드 2', color: '#ec4899', cellColor: '', cycleId: 'weekly', width: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
-            { id: 'c_memo', label: '메모', color: '', cellColor: '', cycleId: 'none', width: 0, defaultCell: { type: 'text', clearOnReset: false } }
+          id: 'bd_roster_1', title: '일일 · 주간 숙제', type: 'roster', orientation: 'char-col',
+          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: true, charMeta: {},
+          rows: [
+            { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', step: 100, goal: 600, showGauge: true } },
+            { id: 'c_r1', label: '레이드 1', color: '#a855f7', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
+            { id: 'c_r2', label: '레이드 2', color: '#ec4899', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
+            { id: 'c_memo', label: '메모', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
           ],
+          cols: [],
           cells: {}
         },
         {
-          id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-row',
+          id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-col',
           headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: false, charMeta: {},
           rows: [
-            { id: 'r_1', label: '원정대 황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0 },
-            { id: 'r_2', label: '모험가 의뢰', color: '#3b82f6', cellColor: '', cycleId: 'weekly', height: 0 },
-            { id: 'r_3', label: '필드보스 / 카오스게이트', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0 }
+            { id: 'cc_1', label: '진행', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } },
+            { id: 'cc_2', label: '비고', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cols: [
-            { id: 'cc_1', label: '진행', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'cc_2', label: '점수/수량', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'counter', step: 100, goal: 400, showGauge: true } },
-            { id: 'cc_3', label: '비고', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'r_1', label: '모험섬', color: '#22c55e', cellColor: '', cycleId: 'daily', width: 0 },
+            { id: 'r_2', label: '필드보스 / 카게', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0 },
+            { id: 'r_3', label: '원정대 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0 }
           ],
-          cells: { 'r_1::cc_1': { type: 'empty' }, 'r_3::cc_2': { type: 'empty' } }
+          cells: { 'cc_1::r_3': { type: 'counter', value: 0, step: 100, goal: 400, showGauge: true } }
         }
       ]
     };
@@ -244,7 +244,7 @@
     if (!Array.isArray(s.boards)) s.boards = [];
     s.boards.forEach(b => {
       b.cells = b.cells || {}; b.rows = b.rows || []; b.cols = b.cols || [];
-      b.charMeta = b.charMeta || {}; b.orientation = b.orientation || 'char-row';
+      b.charMeta = b.charMeta || {}; b.orientation = b.orientation || 'char-col';
       b.headerWidth = Number(b.headerWidth) || 0;
       b.defaultColWidth = Number(b.defaultColWidth) || 0;
       b.stretchCols = !!b.stretchCols;
@@ -334,10 +334,17 @@
     return { rows: board.rows.map(r => ({ ...r, isChar: false })), cols: board.cols.map(c => ({ ...c, isChar: false })) };
   };
 
+  App.getCellTemplate = (board, rowObj, colObj) => {
+    const tpl = board.orientation === 'char-col'
+      ? (rowObj.defaultCell || colObj.defaultCell)
+      : (colObj.defaultCell || rowObj.defaultCell);
+    return tpl || { type: 'checkbox', count: 1 };
+  };
+
   App.getResolvedCell = (board, rowObj, colObj) => {
     const key = App.getCellKey(rowObj.id, colObj.id);
     const own = board.cells[key] || {};
-    const tpl = colObj.defaultCell || rowObj.defaultCell || { type: 'checkbox', count: 1 };
+    const tpl = App.getCellTemplate(board, rowObj, colObj);
     const type = own.type || tpl.type || 'checkbox';
     const count = Math.max(1, Math.min(6, parseInt(own.count ?? tpl.count ?? 1, 10) || 1));
     const checks = Array.isArray(own.checks) ? own.checks.slice(0, count) : [];
@@ -404,7 +411,6 @@
   };
 
   App.applyResetForCycle = (cycleId, isManual = false) => {
-    // 숨긴 캐릭터·서버 필터와 무관하게 전체 원정대 리셋
     App.state.boards.forEach(board => {
       const { rows, cols } = App.getBoardAxes(board, { includeAllChars: true });
       rows.forEach(r => cols.forEach(c => {

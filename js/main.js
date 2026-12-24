@@ -13,7 +13,6 @@
     setTimeout(() => { td.style.outline = ''; td.style.outlineOffset = ''; }, 320);
   }
 
-  // 체크박스/휴식게이지 셀의 모든 슬롯 상태를 일괄 설정 (휴게 소모·복구 및 더보기 초기화 포함)
   function applyCheckValueToCell(board, r, c, nextVal) {
     const cell = App.getResolvedCell(board, r, c);
     const raw = App.ensureCellObj(board, r.id, c.id);
@@ -446,17 +445,23 @@
     else if (act === 'quick-add-row') {
       const b = App.state.boards.find(x => x.id === el.dataset.boardId);
       if (!b) return;
-      const name = prompt('추가할 행 이름:', `항목 ${b.rows.length + 1}`);
+      const isTaskAxis = b.orientation === 'char-col';
+      const name = prompt(isTaskAxis ? '추가할 행(숙제) 이름:' : '추가할 행 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.rows.length + 1}`);
       if (!name || !name.trim()) return;
-      b.rows.push({ id: App.uid('r'), label: name.trim(), color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } });
+      const rowItem = { id: App.uid('r'), label: name.trim(), color: '', cellColor: '', cycleId: '', height: 0 };
+      if (isTaskAxis) rowItem.defaultCell = { type: 'checkbox', count: 1 };
+      b.rows.push(rowItem);
       App.save(); App.renderAll();
     }
     else if (act === 'quick-add-col') {
       const b = App.state.boards.find(x => x.id === el.dataset.boardId);
       if (!b) return;
-      const name = prompt('추가할 열(숙제) 이름:', `숙제 ${b.cols.length + 1}`);
+      const isTaskAxis = b.orientation !== 'char-col';
+      const name = prompt(isTaskAxis ? '추가할 열(숙제) 이름:' : '추가할 열 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.cols.length + 1}`);
       if (!name || !name.trim()) return;
-      b.cols.push({ id: App.uid('c'), label: name.trim(), color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } });
+      const colItem = { id: App.uid('c'), label: name.trim(), color: '', cellColor: '', cycleId: '', width: 0 };
+      if (isTaskAxis) colItem.defaultCell = { type: 'checkbox', count: 1 };
+      b.cols.push(colItem);
       App.save(); App.renderAll();
     }
     else if (act === 'toggle-cb') {

@@ -3,16 +3,28 @@
 
   const App = window.App;
 
-  // 상위 기본값과 같으면 셀 오버라이드를 제거해 상속을 유지
   function setOrInherit(obj, key, val, inheritedVal) {
     if (val === inheritedVal) delete obj[key];
     else obj[key] = val;
   }
 
+  function renderOrientOptions(type, selected) {
+    if (type === 'roster') {
+      return `
+        <option value="char-col" ${selected === 'char-col' ? 'selected' : ''}>열(가로): 캐릭터별 / 행(세로): 숙제별 — 기본</option>
+        <option value="char-row" ${selected === 'char-row' ? 'selected' : ''}>행(세로): 캐릭터별 / 열(가로): 숙제별</option>
+      `;
+    }
+    return `
+      <option value="char-col" ${selected === 'char-col' ? 'selected' : ''}>열(가로): 항목 / 행(세로): 숙제·속성 — 가로 배치</option>
+      <option value="char-row" ${selected === 'char-row' ? 'selected' : ''}>행(세로): 항목 / 열(가로): 숙제·속성 — 세로 배치</option>
+    `;
+  }
+
   App.openBoardModal = (boardId = null) => {
     const isNew = !boardId;
     const board = isNew
-      ? { title: '새 숙제 표', type: 'roster', orientation: 'char-row', headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', showGoldSummary: true }
+      ? { title: '새 숙제 표', type: 'roster', orientation: 'char-col', headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', showGoldSummary: true }
       : App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
@@ -37,12 +49,9 @@
             <option value="custom" ${board.type === 'custom' ? 'selected' : ''}>일반 자유 커스텀 표</option>
           </select>
         </div>
-        <div class="field" id="bm_orient_wrap" style="${board.type === 'roster' ? '' : 'display:none;'}">
-          <label>원정대 배치 방향</label>
-          <select class="select" id="bm_orient">
-            <option value="char-row" ${board.orientation === 'char-row' ? 'selected' : ''}>캐릭터가 행(세로) / 숙제가 열(가로)</option>
-            <option value="char-col" ${board.orientation === 'char-col' ? 'selected' : ''}>캐릭터가 열(가로) / 숙제가 행(세로)</option>
-          </select>
+        <div class="field">
+          <label id="bm_orient_label">${board.type === 'roster' ? '원정대 배치 방향' : '배치 방향 (행 ↔ 열 전환)'}</label>
+          <select class="select" id="bm_orient">${renderOrientOptions(board.type, board.orientation || 'char-col')}</select>
         </div>
       </div>
       <div class="field-row">
@@ -88,9 +97,13 @@
         App.bindColorField(body, 'bm_color');
         App.bindColorField(body, 'bm_cell_color');
         const typeEl = body.querySelector('#bm_type');
-        const orientWrap = body.querySelector('#bm_orient_wrap');
+        const orientEl = body.querySelector('#bm_orient');
+        const orientLabel = body.querySelector('#bm_orient_label');
+
         typeEl.addEventListener('change', () => {
-          orientWrap.style.display = typeEl.value === 'roster' ? '' : 'none';
+          const curOrient = orientEl.value;
+          orientLabel.textContent = typeEl.value === 'roster' ? '원정대 배치 방향' : '배치 방향 (행 ↔ 열 전환)';
+          orientEl.innerHTML = renderOrientOptions(typeEl.value, curOrient);
         });
 
         body.querySelector('#bm_bulk_done')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(board.id, 'board', null, 1); App.closeModal(); });
@@ -99,7 +112,7 @@
         footer.querySelector('#bm_save').addEventListener('click', () => {
           const title = body.querySelector('#bm_title').value.trim() || '제목 없는 표';
           const type = typeEl.value;
-          const orientation = body.querySelector('#bm_orient').value;
+          const orientation = orientEl.value;
           const rawHeaderW = parseInt(body.querySelector('#bm_header_w').value, 10) || 0;
           const headerWidth = rawHeaderW > 0 ? Math.max(60, Math.min(500, rawHeaderW)) : 0;
           const rawColW = parseInt(body.querySelector('#bm_col_w').value, 10) || 0;
@@ -111,25 +124,40 @@
           const showGoldSummary = body.querySelector('#bm_gold_sum').checked;
 
           if (isNew) {
+            let initRows = [];
+            let initCols = [];
+            if (type === 'roster') {
+              if (orientation === 'char-col') {
+                initRows = [{ id: App.uid('r'), label: '숙제 1', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+              } else {
+                initCols = [{ id: App.uid('c'), label: '숙제 1', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+              }
+            } else {
+              if (orientation === 'char-col') {
+                initRows = [{ id: App.uid('r'), label: '진행', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '항목 1', color: '', cellColor: '', cycleId: '', width: 0 }];
+              } else {
+                initRows = [{ id: App.uid('r'), label: '항목 1', color: '', cellColor: '', cycleId: '', height: 0 }];
+                initCols = [{ id: App.uid('c'), label: '진행', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+              }
+            }
+
             App.state.boards.push({
               id: App.uid('bd'), title, type, orientation, headerWidth, defaultColWidth, stretchCols,
               color, cellColor, cycleId, collapsed: false, showGoldSummary, charMeta: {},
-              rows: type === 'custom'
-                ? [{ id: App.uid('r'), label: '항목 1', color: '', cellColor: '', cycleId: '', height: 0 }]
-                : (orientation === 'char-col' ? [{ id: App.uid('r'), label: '숙제 1', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }] : []),
-              cols: type === 'custom'
-                ? [{ id: App.uid('c'), label: '완료', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }]
-                : (orientation === 'char-row' ? [{ id: App.uid('c'), label: '숙제 1', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }] : []),
-              cells: {}
+              rows: initRows, cols: initCols, cells: {}
             });
           } else {
-            if (board.type === 'roster' && board.orientation !== orientation) {
+            // 원정대 표·자유 표 모두 배치 방향 변경 시 행↔열 및 셀 데이터 안전하게 전환
+            if (board.orientation !== orientation) {
               const swapped = {};
               Object.entries(board.cells || {}).forEach(([k, v]) => {
                 const [r, c] = k.split('::');
                 swapped[`${c}::${r}`] = v;
               });
-              const tmp = board.cols; board.cols = board.rows; board.rows = tmp;
+              const tmp = board.cols;
+              board.cols = board.rows;
+              board.rows = tmp;
               board.cells = swapped;
               board.orientation = orientation;
             }
@@ -301,7 +329,7 @@
     if (idx < 0) return;
     const item = list[idx];
     const def = item.defaultCell || { type: 'checkbox', count: 1, step: 1, goal: 0, clearOnReset: true };
-    const showDefault = axis === 'col' || (board.type === 'roster' && board.orientation === 'char-col' && axis === 'row');
+    const showDefault = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
 
     const bodyHtml = `
@@ -394,7 +422,7 @@
 
     const key = App.getCellKey(rowId, colId);
     const raw = board.cells[key] || {};
-    const tpl = c.defaultCell || r.defaultCell || { type: 'checkbox', count: 1 };
+    const tpl = App.getCellTemplate(board, r, c);
     const res = App.getResolvedCell(board, r, c);
     const effCyc = App.getCycleById(App.getEffectiveCycleId(board, r, c, res));
 
