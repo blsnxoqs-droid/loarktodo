@@ -401,7 +401,7 @@
     const own = board.cells[key] || {};
     const tpl = App.getCellTemplate(board, rowObj, colObj);
     const type = own.type || tpl.type || 'checkbox';
-    const count = Math.max(1, Math.min(6, parseInt(own.count ?? tpl.count ?? 1, 10) || 1));
+    const count = Math.max(1, Math.min(20, parseInt(own.count ?? tpl.count ?? 1, 10) || 1));
     const checks = Array.isArray(own.checks) ? own.checks.slice(0, count) : [];
     while (checks.length < count) checks.push(0);
     const bonusChecks = Array.isArray(own.bonusChecks) ? own.bonusChecks.slice(0, count) : [];
@@ -424,6 +424,9 @@
       min, max
     );
 
+    const restMax = Math.max(20, parseInt(own.restMax ?? tpl.restMax ?? 100, 10) || 100);
+    const rest = Math.max(0, Math.min(restMax, Number.isFinite(Number(own.rest)) ? Number(own.rest) : 0));
+
     return {
       key, type, count, checks, bonusChecks, restConsumed,
       goldTradable: own.goldTradable !== undefined && own.goldTradable !== '' ? own.goldTradable : (tpl.goldTradable || ''),
@@ -432,8 +435,7 @@
       value, min, max, resetDelta, defaultVal,
       step: Math.max(1, parseInt(own.step ?? tpl.step ?? 1, 10) || 1),
       showGauge: own.showGauge !== undefined ? !!own.showGauge : !!tpl.showGauge,
-      rest: Math.max(0, Math.min(200, Number.isFinite(Number(own.rest)) ? Number(own.rest) : 0)),
-      restMax: Math.max(20, parseInt(own.restMax ?? tpl.restMax ?? 100, 10) || 100),
+      rest, restMax,
       restGain: Math.max(0, parseInt(own.restGain ?? tpl.restGain ?? 20, 10) || 20),
       restCost: Math.max(0, parseInt(own.restCost ?? tpl.restCost ?? 40, 10) || 40),
       text: own.text ?? '',

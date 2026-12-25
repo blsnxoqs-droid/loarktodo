@@ -239,7 +239,7 @@
         <div class="field-row">
           <div class="field" style="max-width:130px;">
             <label>체크박스(관문) 수</label>
-            <input type="number" class="input" id="${prefix}_cb_count" min="1" max="6" value="${cfg.count || 1}" />
+            <input type="number" class="input" id="${prefix}_cb_count" min="1" max="20" value="${cfg.count || 1}" />
           </div>
           <div class="field">
             <label>거래가능 골드 (관문별 쉼표 구분)</label>
@@ -260,8 +260,8 @@
 
       <div class="sub-box" id="${prefix}_rest_box">
         <div class="field-row">
-          <div class="field"><label>일일 체크 수</label><input type="number" class="input" id="${prefix}_rest_cnt" min="1" max="4" value="${cfg.count || 1}" /></div>
-          ${isCellModal ? `<div class="field"><label>현재 휴식 게이지</label><input type="number" class="input" id="${prefix}_rest_cur" min="0" max="200" value="${cfg.rest || 0}" /></div>` : ''}
+          <div class="field"><label>체크박스 수</label><input type="number" class="input" id="${prefix}_rest_cnt" min="1" max="20" value="${cfg.count || 1}" /></div>
+          ${isCellModal ? `<div class="field"><label>현재 휴식 게이지</label><input type="number" class="input" id="${prefix}_rest_cur" min="0" value="${cfg.rest || 0}" /></div>` : ''}
           <div class="field"><label>미완료당 증가</label><input type="number" class="input" id="${prefix}_rest_gain" min="0" value="${cfg.restGain ?? 20}" /></div>
           <div class="field"><label>클리어당 소모</label><input type="number" class="input" id="${prefix}_rest_cost" min="0" value="${cfg.restCost ?? 40}" /></div>
           <div class="field"><label>최대치</label><input type="number" class="input" id="${prefix}_rest_max" min="20" value="${cfg.restMax ?? 100}" /></div>
@@ -560,8 +560,8 @@
             item.defaultCell = {
               type: t,
               count: t === 'rest'
-                ? Math.max(1, Math.min(4, parseInt(body.querySelector('#ax_rest_cnt').value, 10) || 1))
-                : Math.max(1, Math.min(6, parseInt(body.querySelector('#ax_cb_count').value, 10) || 1)),
+                ? Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_rest_cnt').value, 10) || 1))
+                : Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_cb_count').value, 10) || 1)),
               goldTradable: body.querySelector('#ax_gold_t').value.trim(),
               goldBound: body.querySelector('#ax_gold_b').value.trim(),
               bonusCost: body.querySelector('#ax_bonus').value.trim(),
@@ -672,12 +672,12 @@
           const sameAsTpl = eff === baseType;
 
           if (eff === 'checkbox') {
-            const cnt = Math.max(1, Math.min(6, parseInt(body.querySelector('#cm_cb_count').value, 10) || 1));
+            const cnt = Math.max(1, Math.min(20, parseInt(body.querySelector('#cm_cb_count').value, 10) || 1));
             const gt = body.querySelector('#cm_gold_t').value.trim();
             const gb = body.querySelector('#cm_gold_b').value.trim();
             const bn = body.querySelector('#cm_bonus').value.trim();
             if (sameAsTpl) {
-              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(6, parseInt(tpl.count ?? 1, 10) || 1)));
+              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
               setOrInherit(obj, 'goldTradable', gt, tpl.goldTradable || '');
               setOrInherit(obj, 'goldBound', gb, tpl.goldBound || '');
               setOrInherit(obj, 'bonusCost', bn, tpl.bonusCost || '');
@@ -685,13 +685,13 @@
               obj.count = cnt; obj.goldTradable = gt; obj.goldBound = gb; obj.bonusCost = bn;
             }
           } else if (eff === 'rest') {
-            const cnt = Math.max(1, Math.min(4, parseInt(body.querySelector('#cm_rest_cnt').value, 10) || 1));
+            const cnt = Math.max(1, Math.min(20, parseInt(body.querySelector('#cm_rest_cnt').value, 10) || 1));
             const gain = Math.max(0, parseInt(body.querySelector('#cm_rest_gain').value, 10) || 0);
             const cost = Math.max(0, parseInt(body.querySelector('#cm_rest_cost').value, 10) || 0);
             const max = Math.max(20, parseInt(body.querySelector('#cm_rest_max').value, 10) || 100);
             obj.rest = Math.max(0, Math.min(max, parseInt(body.querySelector('#cm_rest_cur').value, 10) || 0));
             if (sameAsTpl) {
-              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(4, parseInt(tpl.count ?? 1, 10) || 1)));
+              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
               setOrInherit(obj, 'restGain', gain, tpl.restGain ?? 20);
               setOrInherit(obj, 'restCost', cost, tpl.restCost ?? 40);
               setOrInherit(obj, 'restMax', max, tpl.restMax ?? 100);
