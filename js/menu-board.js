@@ -269,6 +269,7 @@
       <div class="quick-bar">
         <button type="button" class="btn btn-sm" id="ax_q_done">✓ 모두 완료</button>
         <button type="button" class="btn btn-sm" id="ax_q_mid">▬ 중간(-)</button>
+        <button type="button" class="btn btn-sm" id="ax_q_skip">⏸ 스킵</button>
         <button type="button" class="btn btn-sm" id="ax_q_clear">↺ 해제</button>
         <button type="button" class="btn btn-sm" id="ax_q_copy">📋 이 ${axisKo} 복사</button>
         ${!isCharAxis ? `<button type="button" class="btn btn-sm" id="ax_q_dup">➕ 새 ${axisKo}으로 복제</button>` : ''}
@@ -281,6 +282,7 @@
   function bindAxisQuickBar(body, boardId, axis, itemId) {
     body.querySelector('#ax_q_done')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 1); App.closeModal(); });
     body.querySelector('#ax_q_mid')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 2); App.closeModal(); });
+    body.querySelector('#ax_q_skip')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 3); App.closeModal(); });
     body.querySelector('#ax_q_clear')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 0); App.closeModal(); });
     body.querySelector('#ax_q_copy')?.addEventListener('click', () => { App.copyAxis?.(boardId, axis, itemId); App.closeModal(); });
     body.querySelector('#ax_q_dup')?.addEventListener('click', () => { App.duplicateAxis?.(boardId, axis, itemId); App.closeModal(); });
@@ -407,7 +409,7 @@
         <div class="field">
           <label>기본 셀 타입</label>
           <select class="select" id="ax_ctype">
-            <option value="checkbox" ${def.type === 'checkbox' ? 'selected' : ''}>체크박스 (3상태 · 골드/더보기 지원)</option>
+            <option value="checkbox" ${def.type === 'checkbox' ? 'selected' : ''}>체크박스 (4상태 · 골드/더보기 지원)</option>
             <option value="rest" ${def.type === 'rest' ? 'selected' : ''}>휴식 게이지 (일일 리셋 시 자동 누적/소모)</option>
             <option value="counter" ${def.type === 'counter' ? 'selected' : ''}>카운터 / 게이지 (황금 나침반 · 휠/±)</option>
             <option value="text" ${def.type === 'text' ? 'selected' : ''}>텍스트 메모</option>
@@ -565,7 +567,7 @@
       <div class="quick-bar">
         <button type="button" class="btn btn-sm" id="cm_q_copy">📋 이 칸 복사</button>
         ${App.copiedCell ? `<button type="button" class="btn btn-sm" id="cm_q_paste_all">📥 전체 붙여넣기</button><button type="button" class="btn btn-sm" id="cm_q_paste_cfg">📥 설정만 붙여넣기</button>` : ''}
-        ${isCheckable ? `<button type="button" class="btn btn-sm" id="cm_q_done">✓ 완료</button><button type="button" class="btn btn-sm" id="cm_q_mid">▬ 중간(-)</button><button type="button" class="btn btn-sm" id="cm_q_zero">↺ 해제</button>` : ''}
+        ${isCheckable ? `<button type="button" class="btn btn-sm" id="cm_q_done">✓ 완료</button><button type="button" class="btn btn-sm" id="cm_q_mid">▬ 중간(-)</button><button type="button" class="btn btn-sm" id="cm_q_skip">⏸ 스킵</button><button type="button" class="btn btn-sm" id="cm_q_zero">↺ 해제</button>` : ''}
       </div>
     `;
 
@@ -616,6 +618,7 @@
         body.querySelector('#cm_q_paste_cfg')?.addEventListener('click', () => { App.pasteCell?.(boardId, rowId, colId, true); App.closeModal(); });
         body.querySelector('#cm_q_done')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 1); App.closeModal(); });
         body.querySelector('#cm_q_mid')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 2); App.closeModal(); });
+        body.querySelector('#cm_q_skip')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 3); App.closeModal(); });
         body.querySelector('#cm_q_zero')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 0); App.closeModal(); });
 
         footer.querySelector('#cm_clear').addEventListener('click', () => {

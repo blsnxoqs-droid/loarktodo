@@ -58,7 +58,8 @@
         eT += t; eB += b;
         if (bonusOn) eBonus += cost;
       }
-      if (st !== 2) {
+      // 스킵(3) 상태만 주간 예정 골드 및 제한 횟수에서 제외
+      if (st !== 3) {
         allSkipped = false;
         pT += t; pB += b;
         if (bonusOn) pBonus += cost;

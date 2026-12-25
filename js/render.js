@@ -84,12 +84,14 @@
 
   function renderCheckboxButtons(boardId, rowId, colId, cell) {
     return cell.checks.map((st, idx) => {
-      const cls = st === 1 ? 'state-done' : st === 2 ? 'state-mid' : '';
+      const cls = st === 1 ? 'state-done' : st === 2 ? 'state-mid' : st === 3 ? 'state-skip' : '';
       const svg = st === 1
         ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>`
         : st === 2
-        ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>` : '';
-      return `<button class="cb-btn ${cls}" data-action="toggle-cb" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowId)}" data-col-id="${App.esc(colId)}" data-idx="${idx}" title="클릭: 완료(✓) / Alt+클릭: 중간 표시(-)">${svg}</button>`;
+        ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>`
+        : st === 3
+        ? `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.8" y="2.2" width="3" height="11.6" rx="0.7"/><rect x="9.2" y="2.2" width="3" height="11.6" rx="0.7"/></svg>` : '';
+      return `<button class="cb-btn ${cls}" data-action="toggle-cb" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowId)}" data-col-id="${App.esc(colId)}" data-idx="${idx}" title="클릭: 완료(✓) / Alt+클릭: 중간(-) / Alt+우클릭: 스킵(⏸)">${svg}</button>`;
     }).join('');
   }
 
@@ -282,7 +284,7 @@
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
+          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+C/V: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
@@ -307,7 +309,7 @@
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · 우클릭: 설정 · Ctrl+C/V: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+C/V: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow

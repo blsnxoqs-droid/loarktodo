@@ -433,7 +433,7 @@
     }
   }
 
-  function toggleCheckbox(boardId, rowId, colId, idx, forceMid = false) {
+  function toggleCheckbox(boardId, rowId, colId, idx, mode = 'done') {
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
     const { rows, cols } = App.getBoardAxes(board);
@@ -449,7 +449,12 @@
     if (resolved.type === 'rest') {
       const consumed = resolved.restConsumed.slice();
       let restVal = resolved.rest || 0;
-      const next = forceMid ? (cur === 2 ? 0 : 2) : (cur === 1 ? 0 : 1);
+      const next = mode === 'skip'
+        ? (cur === 3 ? 0 : 3)
+        : mode === 'mid'
+        ? (cur === 2 ? 0 : 2)
+        : (cur === 1 ? 0 : 1);
+
       if (cur !== 1 && next === 1) {
         if (resolved.restCost > 0 && restVal >= resolved.restCost) {
           restVal -= resolved.restCost;
@@ -471,14 +476,18 @@
       return;
     }
 
-    if (!forceMid && App.state.settings.cascadeGates && resolved.count > 1) {
+    if (mode === 'done' && App.state.settings.cascadeGates && resolved.count > 1) {
       if (cur !== 1) {
         for (let i = 0; i <= idx; i++) checks[i] = 1;
       } else {
         for (let i = idx; i < resolved.count; i++) checks[i] = 0;
       }
+    } else if (mode === 'skip') {
+      checks[idx] = cur === 3 ? 0 : 3;
+    } else if (mode === 'mid') {
+      checks[idx] = cur === 2 ? 0 : 2;
     } else {
-      checks[idx] = forceMid ? (cur === 2 ? 0 : 2) : (cur === 1 ? 0 : 1);
+      checks[idx] = cur === 1 ? 0 : 1;
     }
 
     raw.checks = checks;
@@ -524,6 +533,8 @@
       nextVal = targets.every(({ cell }) => cell.checks.every(v => v === 1)) ? 0 : 1;
     } else if (mode === 'toggle-mid') {
       nextVal = targets.every(({ cell }) => cell.checks.every(v => v === 2)) ? 0 : 2;
+    } else if (mode === 'toggle-skip') {
+      nextVal = targets.every(({ cell }) => cell.checks.every(v => v === 3)) ? 0 : 3;
     }
 
     targets.forEach(({ r, c }) => applyCheckValueToCell(board, r, c, nextVal));
@@ -720,7 +731,7 @@
       App.save(); App.renderAll();
     }
     else if (act === 'toggle-cb') {
-      toggleCheckbox(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10), e.altKey);
+      toggleCheckbox(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10), e.altKey ? 'mid' : 'done');
     }
     else if (act === 'toggle-bonus') {
       toggleBonus(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10));
@@ -776,13 +787,42 @@
     App.save();
   });
 
-  /* Right-Click -> Open Settings Modal Directly */
+  /* Right-Click -> Alt+우클릭: 스킵(⏸) 토글 / 일반 우클릭: 설정 팝업 바로 열기 */
   document.addEventListener('contextmenu', (e) => {
     const target = e.target.closest('[data-ctx]');
     if (!target) return;
     e.preventDefault();
     const kind = target.dataset.ctx;
     const boardId = target.dataset.boardId;
+
+    if (e.altKey) {
+      if (kind === 'cell') {
+        const { rowId, colId } = target.dataset;
+        const cbBtn = e.target.closest('.cb-btn');
+        if (cbBtn) {
+          toggleCheckbox(boardId, rowId, colId, parseInt(cbBtn.dataset.idx, 10), 'skip');
+        } else {
+          const board = App.state.boards.find(b => b.id === boardId);
+          if (!board) return;
+          const { rows, cols } = App.getBoardAxes(board);
+          const r = rows.find(x => x.id === rowId);
+          const c = cols.find(x => x.id === colId);
+          if (!r || !c) return;
+          const cell = App.getResolvedCell(board, r, c);
+          if (cell.type !== 'checkbox' && cell.type !== 'rest') return;
+          const nextVal = cell.checks.every(v => v === 3) ? 0 : 3;
+          applyCheckValueToCell(board, r, c, nextVal);
+          afterCheckMutation(board, rowId, colId, board.showGoldSummary && App.hasGoldConfig(cell));
+        }
+        return;
+      }
+      if (kind === 'row' || kind === 'col') {
+        const id = kind === 'row' ? target.dataset.rowId : target.dataset.colId;
+        bulkSetCheckboxes(boardId, kind, id, 'toggle-skip');
+        return;
+      }
+    }
+
     if (kind === 'board') App.openBoardModal?.(boardId);
     else if (kind === 'row') App.openAxisModal?.(boardId, 'row', target.dataset.rowId);
     else if (kind === 'col') App.openAxisModal?.(boardId, 'col', target.dataset.colId);
