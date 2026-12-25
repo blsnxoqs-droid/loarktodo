@@ -3,6 +3,11 @@
 
   const App = window.App;
 
+  const AXIS_CELL_OVERRIDE_KEYS = [
+    'type', 'count', 'step', 'min', 'max', 'resetDelta', 'defaultVal', 'showGauge',
+    'restMax', 'restGain', 'restCost', 'showSubText', 'clearSubTextOnReset', 'clearOnReset'
+  ];
+
   function setOrInherit(obj, key, val, inheritedVal) {
     if (val === inheritedVal) delete obj[key];
     else obj[key] = val;
@@ -15,6 +20,34 @@
     Object.keys(board.cells).forEach(k => {
       if ((axis === 'row' && k.startsWith(prefix)) || (axis === 'col' && k.endsWith(suffix))) {
         delete board.cells[k];
+      }
+    });
+  }
+
+  function countAxisCellOverrides(board, axis, itemId) {
+    if (!board.cells) return 0;
+    const prefix = `${itemId}::`;
+    const suffix = `::${itemId}`;
+    let count = 0;
+    Object.entries(board.cells).forEach(([k, cell]) => {
+      if (!cell) return;
+      if ((axis === 'row' && k.startsWith(prefix)) || (axis === 'col' && k.endsWith(suffix))) {
+        if (AXIS_CELL_OVERRIDE_KEYS.some(key => cell[key] !== undefined)) count++;
+      }
+    });
+    return count;
+  }
+
+  function clearAxisCellOverrides(board, axis, itemId) {
+    if (!board.cells) return;
+    const prefix = `${itemId}::`;
+    const suffix = `::${itemId}`;
+    Object.keys(board.cells).forEach(k => {
+      if ((axis === 'row' && k.startsWith(prefix)) || (axis === 'col' && k.endsWith(suffix))) {
+        const cell = board.cells[k];
+        if (!cell) return;
+        AXIS_CELL_OVERRIDE_KEYS.forEach(key => delete cell[key]);
+        if (Object.keys(cell).length === 0) delete board.cells[k];
       }
     });
   }
@@ -161,17 +194,17 @@
             let initCols = [];
             if (type === 'roster') {
               if (orientation === 'char-col') {
-                initRows = [{ id: App.uid('r'), label: '숙제 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initRows = [{ id: App.uid('r'), label: '숙제 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               } else {
-                initCols = [{ id: App.uid('c'), label: '숙제 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '숙제 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               }
             } else {
               if (orientation === 'char-col') {
-                initRows = [{ id: App.uid('r'), label: '진행', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
-                initCols = [{ id: App.uid('c'), label: '항목 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 }];
+                initRows = [{ id: App.uid('r'), label: '진행', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '항목 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 }];
               } else {
-                initRows = [{ id: App.uid('r'), label: '항목 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 }];
-                initCols = [{ id: App.uid('c'), label: '진행', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initRows = [{ id: App.uid('r'), label: '항목 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 }];
+                initCols = [{ id: App.uid('c'), label: '진행', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               }
             }
 
@@ -393,28 +426,17 @@
     const item = list[idx];
     const def = item.defaultCell || { type: 'checkbox', count: 1, min: 0, max: null, resetDelta: 0, defaultVal: 0, step: 1, showSubText: false, clearSubTextOnReset: false, clearOnReset: true };
     const showDefault = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
+    const overrideCount = showDefault ? countAxisCellOverrides(board, axis, item.id) : 0;
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
     const curIcon = item.icon || '';
     const curIconMode = item.iconMode || 'original';
-    const curGoldTag = item.goldTag || '';
 
     const bodyHtml = `
       ${buildAxisQuickBar(axisKo, false)}
       <div class="field-row">
         <div class="field"><label>${axisKo} 이름</label><input class="input" id="ax_label" value="${App.esc(item.label)}" /></div>
-        <div class="field" style="max-width:170px;">
-          <label>제목칸 골드 표시</label>
-          <select class="select" id="ax_gold_tag">
-            <option value="" ${!curGoldTag ? 'selected' : ''}>표시 안 함</option>
-            <option value="gold" ${curGoldTag === 'gold' ? 'selected' : ''}>골드</option>
-            <option value="bound" ${curGoldTag === 'bound' ? 'selected' : ''}>귀속골드</option>
-            <option value="both" ${curGoldTag === 'both' ? 'selected' : ''}>골+귀</option>
-          </select>
-        </div>
-      </div>
-      <div class="field-row">
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
-        <div class="field" style="max-width:170px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
+        <div class="field" style="max-width:155px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
       </div>
 
       <div class="field">
@@ -450,6 +472,10 @@
             <option value="text" ${def.type === 'text' ? 'selected' : ''}>텍스트 메모</option>
             <option value="empty" ${def.type === 'empty' ? 'selected' : ''}>빈 칸</option>
           </select>
+          <label class="check-label" style="font-size:0.86em;margin-top:4px;">
+            <input type="checkbox" id="ax_reset_overrides" ${overrideCount > 0 ? 'checked' : ''} />
+            이 ${axisKo}의 모든 칸에 기본 셀 타입·설정 일괄 적용${overrideCount > 0 ? ` <span style="color:var(--accent);">(개별 고정 ${overrideCount}칸 해제)</span>` : ''}
+          </label>
         </div>
         ${buildCellConfigFields('ax', def, false)}
       ` : ''}
@@ -537,8 +563,15 @@
         });
 
         const ctype = body.querySelector('#ax_ctype');
+        const resetOv = body.querySelector('#ax_reset_overrides');
         if (ctype) {
-          ctype.addEventListener('change', () => syncCellConfigVisibility(body, 'ax', ctype.value));
+          ctype.addEventListener('change', () => {
+            syncCellConfigVisibility(body, 'ax', ctype.value);
+            if (resetOv) resetOv.checked = true;
+          });
+          body.querySelector('#ax_sub_show')?.addEventListener('change', () => {
+            if (resetOv) resetOv.checked = true;
+          });
           syncCellConfigVisibility(body, 'ax', ctype.value);
         }
         footer.querySelector('#ax_del').addEventListener('click', () => {
@@ -549,7 +582,6 @@
         });
         footer.querySelector('#ax_save').addEventListener('click', () => {
           item.label = body.querySelector('#ax_label').value.trim() || item.label;
-          item.goldTag = body.querySelector('#ax_gold_tag').value || '';
           item.icon = iconInp.value.trim();
           item.iconMode = iconModeSel.value || 'original';
           item.cycleId = body.querySelector('#ax_cycle').value;
@@ -580,6 +612,9 @@
               clearSubTextOnReset: body.querySelector('#ax_sub_clear').checked,
               clearOnReset: body.querySelector('#ax_txt_clear').checked
             };
+            if (resetOv?.checked) {
+              clearAxisCellOverrides(board, axis, item.id);
+            }
           }
           App.save(); App.renderAll(); App.closeModal();
         });

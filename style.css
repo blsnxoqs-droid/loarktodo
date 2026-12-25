@@ -231,28 +231,6 @@ table.todo-table thead th.has-col-accent .char-name { color: var(--col-accent); 
 }
 .axis-icon-preview .axis-icon-box { width: 24px; height: 24px; }
 
-.header-sub-tags {
-  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-  margin-top: 2px; max-width: 100%;
-}
-.col-header-inner .header-sub-tags { justify-content: center; }
-
-.gold-tag {
-  display: inline-flex; align-items: center;
-  padding: 0 5px; border-radius: 4px;
-  font-size: 0.72em; font-weight: 700; line-height: 1.45;
-  border: 1px solid currentColor; white-space: nowrap;
-}
-.gold-tag-gold { color: var(--gold-color); background: rgba(250, 204, 21, 0.13); }
-.gold-tag-bound { color: var(--bound-gold-color); background: rgba(192, 132, 252, 0.14); }
-.gold-tag-both {
-  border-color: var(--border-color);
-  background: linear-gradient(90deg, rgba(250, 204, 21, 0.14) 0%, rgba(192, 132, 252, 0.16) 100%);
-  gap: 1px;
-}
-.gold-tag-both .gt-g { color: var(--gold-color); }
-.gold-tag-both .gt-p { color: var(--text-muted); font-weight: 600; }
-.gold-tag-both .gt-b { color: var(--bound-gold-color); }
 
 table.todo-table tr.char-dimmed, table.todo-table th.char-dimmed, table.todo-table td.char-dimmed { opacity: 0.42; }
 

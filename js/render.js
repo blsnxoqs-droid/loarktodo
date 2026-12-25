@@ -60,22 +60,6 @@
     return `<span class="axis-icon-box axis-icon-emoji">${App.esc(val)}</span>`;
   };
 
-  function renderGoldTag(goldTag) {
-    if (goldTag === 'gold') return `<span class="gold-tag gold-tag-gold">골드</span>`;
-    if (goldTag === 'bound') return `<span class="gold-tag gold-tag-bound">귀속골드</span>`;
-    if (goldTag === 'both') {
-      return `<span class="gold-tag gold-tag-both"><span class="gt-g">골</span><span class="gt-p">+</span><span class="gt-b">귀</span></span>`;
-    }
-    return '';
-  }
-
-  function renderHeaderSubTags(axisObj, cyc) {
-    const gTag = renderGoldTag(axisObj.goldTag);
-    const cTag = cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : '';
-    if (!gTag && !cTag) return '';
-    return `<div class="header-sub-tags">${gTag}${cTag}</div>`;
-  }
-
   function renderCharBadge(char, centered = false) {
     const star = char.isGold ? `<span class="gold-star" title="골드 획득 캐릭터 (6회)">★</span>` : '';
     const lvlHtml = char.itemLevel ? `<div class="char-sub">Lv.${App.esc(char.itemLevel)}</div>` : '';
@@ -265,7 +249,7 @@
             ? renderCharBadge(col.char, true)
             : `<div class="col-header-inner">
                 <div class="axis-col-top">${App.renderAxisIcon(col.icon, col.iconMode)}<span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span></div>
-                ${renderHeaderSubTags(col, cyc)}
+                ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
           return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
         }).join('');
@@ -278,7 +262,7 @@
           const rowHStyle = Number(row.height) > 0 ? `height:${Number(row.height)}px;` : '';
           const rh = row.isChar
             ? renderCharBadge(row.char, false)
-            : `<div class="axis-header-row">${App.renderAxisIcon(row.icon, row.iconMode)}<div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${renderHeaderSubTags(row, cyc)}</div></div>`;
+            : `<div class="axis-header-row">${App.renderAxisIcon(row.icon, row.iconMode)}<div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div></div>`;
 
           const tds = cols.map(col => {
             const cell = App.getResolvedCell(board, row, col);

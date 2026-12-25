@@ -253,12 +253,12 @@
           id: 'bd_roster_1', title: '일일 · 주간 숙제', type: 'roster', orientation: 'char-col',
           headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
           rows: [
-            { id: 'c_chaos', label: '쿠르잔 전선', goldTag: '', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_guard', label: '가디언 토벌', goldTag: '', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_comp', label: '황금 나침반', goldTag: '', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', min: 0, max: 600, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } },
-            { id: 'c_r1', label: '레이드 1', goldTag: 'gold', color: '#a855f7', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, showSubText: true, clearSubTextOnReset: false } },
-            { id: 'c_r2', label: '레이드 2', goldTag: 'both', color: '#ec4899', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, showSubText: true, clearSubTextOnReset: false } },
-            { id: 'c_memo', label: '메모', goldTag: '', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', min: 0, max: 600, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } },
+            { id: 'c_r1', label: '레이드 1', color: '#a855f7', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, showSubText: true, clearSubTextOnReset: false } },
+            { id: 'c_r2', label: '레이드 2', color: '#ec4899', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, showSubText: true, clearSubTextOnReset: false } },
+            { id: 'c_memo', label: '메모', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cols: [],
           cells: {}
@@ -267,13 +267,13 @@
           id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-col',
           headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
           rows: [
-            { id: 'cc_1', label: '진행', goldTag: '', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'cc_2', label: '비고', goldTag: '', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'cc_1', label: '진행', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } },
+            { id: 'cc_2', label: '비고', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cols: [
-            { id: 'r_1', label: '모험섬', goldTag: '', color: '#22c55e', cellColor: '', cycleId: 'daily', width: 0 },
-            { id: 'r_2', label: '필드보스 / 카게', goldTag: '', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0 },
-            { id: 'r_3', label: '원정대 나침반', goldTag: '', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0 }
+            { id: 'r_1', label: '모험섬', color: '#22c55e', cellColor: '', cycleId: 'daily', width: 0 },
+            { id: 'r_2', label: '필드보스 / 카게', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0 },
+            { id: 'r_3', label: '원정대 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0 }
           ],
           cells: { 'cc_1::r_3': { type: 'counter', value: 0, min: 0, max: 400, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } }
         }
@@ -306,11 +306,11 @@
       delete b.showGoldSummary;
       if (b.cellColor === undefined) b.cellColor = '';
       b.rows.forEach(r => {
-        if (r && r.goldTag === undefined) r.goldTag = '';
+        if (r && 'goldTag' in r) delete r.goldTag;
         cleanupLegacyCellCfg(r?.defaultCell);
       });
       b.cols.forEach(c => {
-        if (c && c.goldTag === undefined) c.goldTag = '';
+        if (c && 'goldTag' in c) delete c.goldTag;
         cleanupLegacyCellCfg(c?.defaultCell);
       });
       Object.values(b.cells).forEach(cell => {

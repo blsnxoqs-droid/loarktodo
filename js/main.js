@@ -5,13 +5,20 @@
   let hoveredTarget = null;
   let bootReady = false;
 
-  const CELL_CONFIG_KEYS = [
+  const CELL_TYPE_CFG_KEYS = [
     'type', 'count',
     'step', 'min', 'max', 'resetDelta', 'defaultVal', 'showGauge',
     'restMax', 'restGain', 'restCost',
     'showSubText', 'clearSubTextOnReset',
-    'clearOnReset', 'cellColor', 'cycleId'
+    'clearOnReset'
   ];
+
+  const CELL_CONFIG_KEYS = [...CELL_TYPE_CFG_KEYS, 'cellColor', 'cycleId'];
+
+  function setOrInherit(obj, key, val, inheritedVal) {
+    if (val === inheritedVal) delete obj[key];
+    else obj[key] = val;
+  }
 
   function flashEl(el) {
     if (!el) return;
@@ -138,28 +145,52 @@
   function applyCopiedToCell(board, rowId, colId, configOnly = false) {
     const snap = App.copiedCell;
     if (!snap) return;
+    const key = App.getCellKey(rowId, colId);
     const obj = App.ensureCellObj(board, rowId, colId);
     const cfg = snap.config;
 
-    obj.type = cfg.type;
+    const { rows, cols } = App.getBoardAxes(board, { includeAllChars: true });
+    const r = rows.find(x => x.id === rowId);
+    const c = cols.find(x => x.id === colId);
+    const tpl = (r && c) ? App.getCellTemplate(board, r, c) : { type: 'checkbox', count: 1 };
+    const baseType = tpl.type || 'checkbox';
+    const sameAsTpl = cfg.type === baseType;
+
+    CELL_TYPE_CFG_KEYS.forEach(k => delete obj[k]);
+    if (!sameAsTpl) obj.type = cfg.type;
     if (cfg.cellColor) obj.cellColor = cfg.cellColor; else delete obj.cellColor;
     if (cfg.cycleId) obj.cycleId = cfg.cycleId; else delete obj.cycleId;
 
     if (cfg.type === 'checkbox') {
-      obj.count = cfg.count;
-      obj.showSubText = !!cfg.showSubText;
-      obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      if (sameAsTpl) {
+        setOrInherit(obj, 'count', cfg.count, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
+        setOrInherit(obj, 'showSubText', !!cfg.showSubText, !!tpl.showSubText);
+        setOrInherit(obj, 'clearSubTextOnReset', !!cfg.clearSubTextOnReset, !!tpl.clearSubTextOnReset);
+      } else {
+        obj.count = cfg.count;
+        obj.showSubText = !!cfg.showSubText;
+        obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      }
       if (!configOnly) {
         obj.checks = snap.data.checks.slice();
         if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
       }
     } else if (cfg.type === 'rest') {
-      obj.count = cfg.count;
-      obj.restMax = cfg.restMax;
-      obj.restGain = cfg.restGain;
-      obj.restCost = cfg.restCost;
-      obj.showSubText = !!cfg.showSubText;
-      obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      if (sameAsTpl) {
+        setOrInherit(obj, 'count', cfg.count, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
+        setOrInherit(obj, 'restMax', cfg.restMax, Math.max(20, parseInt(tpl.restMax ?? 100, 10) || 100));
+        setOrInherit(obj, 'restGain', cfg.restGain, Math.max(0, parseInt(tpl.restGain ?? 20, 10) || 20));
+        setOrInherit(obj, 'restCost', cfg.restCost, Math.max(0, parseInt(tpl.restCost ?? 40, 10) || 40));
+        setOrInherit(obj, 'showSubText', !!cfg.showSubText, !!tpl.showSubText);
+        setOrInherit(obj, 'clearSubTextOnReset', !!cfg.clearSubTextOnReset, !!tpl.clearSubTextOnReset);
+      } else {
+        obj.count = cfg.count;
+        obj.restMax = cfg.restMax;
+        obj.restGain = cfg.restGain;
+        obj.restCost = cfg.restCost;
+        obj.showSubText = !!cfg.showSubText;
+        obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      }
       if (!configOnly) {
         obj.checks = snap.data.checks.slice();
         obj.rest = snap.data.rest;
@@ -167,22 +198,50 @@
         if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
       }
     } else if (cfg.type === 'counter') {
-      obj.step = cfg.step;
-      obj.min = cfg.min;
-      obj.max = cfg.max;
-      obj.resetDelta = cfg.resetDelta;
-      obj.defaultVal = cfg.defaultVal;
-      obj.showGauge = cfg.showGauge;
-      obj.showSubText = !!cfg.showSubText;
-      obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      if (sameAsTpl) {
+        const tplMin = Number.isFinite(Number(tpl.min)) ? Number(tpl.min) : 0;
+        const rawTplMax = tpl.max;
+        let tplMax = (rawTplMax === '' || rawTplMax === null || rawTplMax === undefined) ? null
+          : (Number.isFinite(Number(rawTplMax)) ? Number(rawTplMax) : null);
+        if (tplMax !== null && tplMax < tplMin) tplMax = tplMin;
+        const tplDelta = Number.isFinite(Number(tpl.resetDelta)) ? Number(tpl.resetDelta) : 0;
+        const tplDef = App.clampCounter(Number.isFinite(Number(tpl.defaultVal)) ? Number(tpl.defaultVal) : tplMin, tplMin, tplMax);
+
+        setOrInherit(obj, 'min', cfg.min, tplMin);
+        setOrInherit(obj, 'max', cfg.max, tplMax);
+        setOrInherit(obj, 'resetDelta', cfg.resetDelta, tplDelta);
+        setOrInherit(obj, 'defaultVal', cfg.defaultVal, tplDef);
+        setOrInherit(obj, 'step', cfg.step, Math.max(1, parseInt(tpl.step ?? 1, 10) || 1));
+        setOrInherit(obj, 'showGauge', !!cfg.showGauge, !!tpl.showGauge);
+        setOrInherit(obj, 'showSubText', !!cfg.showSubText, !!tpl.showSubText);
+        setOrInherit(obj, 'clearSubTextOnReset', !!cfg.clearSubTextOnReset, !!tpl.clearSubTextOnReset);
+      } else {
+        obj.min = cfg.min;
+        obj.max = cfg.max;
+        obj.resetDelta = cfg.resetDelta;
+        obj.defaultVal = cfg.defaultVal;
+        obj.step = cfg.step;
+        obj.showGauge = !!cfg.showGauge;
+        obj.showSubText = !!cfg.showSubText;
+        obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      }
       if (!configOnly) {
-        obj.value = App.clampCounter(snap.data.value, cfg.min, cfg.max);
+        const val = App.clampCounter(snap.data.value, cfg.min, cfg.max);
+        setOrInherit(obj, 'value', val, cfg.defaultVal);
         if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
       }
     } else if (cfg.type === 'text') {
-      obj.clearOnReset = cfg.clearOnReset;
-      if (!configOnly) obj.text = snap.data.text;
+      if (sameAsTpl) setOrInherit(obj, 'clearOnReset', !!cfg.clearOnReset, tpl.clearOnReset !== false);
+      else obj.clearOnReset = !!cfg.clearOnReset;
+      delete obj.subText;
+      if (!configOnly) {
+        if (snap.data.text) obj.text = snap.data.text; else delete obj.text;
+      }
+    } else {
+      delete obj.subText;
     }
+
+    if (Object.keys(obj).length === 0) delete board.cells[key];
   }
 
   function pasteCell(boardId, rowId, colId, configOnly = false) {
@@ -236,7 +295,6 @@
       const m = board.charMeta?.[itemId] || {};
       meta = {
         label: '',
-        goldTag: '',
         icon: '',
         iconMode: 'original',
         color: m.color || '',
@@ -251,7 +309,6 @@
       if (!raw) return;
       meta = {
         label: raw.label || '',
-        goldTag: raw.goldTag || '',
         icon: raw.icon || '',
         iconMode: raw.iconMode || 'original',
         color: raw.color || '',
@@ -342,7 +399,6 @@
 
       if (!snap.isChar) {
         if (snap.meta.label) target.label = snap.meta.label;
-        target.goldTag = snap.meta.goldTag || '';
         target.icon = snap.meta.icon || '';
         target.iconMode = snap.meta.iconMode || 'original';
       }
@@ -417,7 +473,6 @@
     const newItem = {
       id: App.uid(axis === 'row' ? 'r' : 'c'),
       label: snap.meta.label || snap.sourceLabel || '복사된 항목',
-      goldTag: snap.meta.goldTag || '',
       icon: snap.meta.icon || '',
       iconMode: snap.meta.iconMode || 'original',
       color: snap.meta.color || '',
@@ -746,7 +801,7 @@
         const isTaskAxis = b.orientation === 'char-col';
         const name = prompt(isTaskAxis ? '추가할 행(숙제) 이름:' : '추가할 행 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.rows.length + 1}`);
         if (!name || !name.trim()) return;
-        const rowItem = { id: App.uid('r'), label: name.trim(), goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
+        const rowItem = { id: App.uid('r'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
         if (isTaskAxis) rowItem.defaultCell = { type: 'checkbox', count: 1 };
         b.rows.push(rowItem);
         App.save(); App.renderAll();
@@ -757,7 +812,7 @@
         const isTaskAxis = b.orientation !== 'char-col';
         const name = prompt(isTaskAxis ? '추가할 열(숙제) 이름:' : '추가할 열 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.cols.length + 1}`);
         if (!name || !name.trim()) return;
-        const colItem = { id: App.uid('c'), label: name.trim(), goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
+        const colItem = { id: App.uid('c'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
         if (isTaskAxis) colItem.defaultCell = { type: 'checkbox', count: 1 };
         b.cols.push(colItem);
         App.save(); App.renderAll();
