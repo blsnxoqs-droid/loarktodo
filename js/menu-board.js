@@ -19,6 +19,27 @@
     });
   }
 
+  function parseCounterInputs(body, prefix, isCellModal) {
+    const rawMin = parseInt(body.querySelector(`#${prefix}_cnt_min`).value, 10);
+    const min = Number.isNaN(rawMin) ? 0 : rawMin;
+    const maxStr = body.querySelector(`#${prefix}_cnt_max`).value.trim();
+    const parsedMax = maxStr === '' ? null : parseInt(maxStr, 10);
+    const max = (parsedMax === null || Number.isNaN(parsedMax)) ? null : Math.max(min, parsedMax);
+    const rawDelta = parseInt(body.querySelector(`#${prefix}_cnt_rdelta`).value, 10);
+    const resetDelta = Number.isNaN(rawDelta) ? 0 : rawDelta;
+    const rawDef = parseInt(body.querySelector(`#${prefix}_cnt_def`).value, 10);
+    const defaultVal = App.clampCounter(Number.isNaN(rawDef) ? min : rawDef, min, max);
+    const step = Math.max(1, parseInt(body.querySelector(`#${prefix}_cnt_step`).value, 10) || 1);
+    const showGauge = body.querySelector(`#${prefix}_cnt_gauge`).checked;
+
+    const out = { min, max, resetDelta, defaultVal, step, showGauge };
+    if (isCellModal) {
+      const rawVal = parseInt(body.querySelector(`#${prefix}_cnt_val`).value, 10);
+      out.value = App.clampCounter(Number.isNaN(rawVal) ? defaultVal : rawVal, min, max);
+    }
+    return out;
+  }
+
   function renderOrientOptions(type, selected) {
     if (type === 'roster') {
       return `
@@ -208,6 +229,11 @@
   };
 
   function buildCellConfigFields(prefix, cfg, isCellModal = false) {
+    const maxVal = cfg.max !== null && cfg.max !== undefined ? cfg.max : '';
+    const minVal = cfg.min ?? 0;
+    const resetDelta = cfg.resetDelta ?? 0;
+    const defaultVal = cfg.defaultVal ?? minVal;
+
     return `
       <div class="sub-box" id="${prefix}_cb_box">
         <div class="field-row">
@@ -244,11 +270,16 @@
 
       <div class="sub-box" id="${prefix}_cnt_box">
         <div class="field-row">
-          ${isCellModal ? `<div class="field"><label>현재 값</label><input type="number" class="input" id="${prefix}_cnt_val" value="${cfg.value || 0}" /></div>` : ''}
-          <div class="field"><label>증감 단위 (예: 100)</label><input type="number" class="input" id="${prefix}_cnt_step" min="1" value="${cfg.step || 1}" /></div>
-          <div class="field"><label>목표치 (예: 600, 0=없음)</label><input type="number" class="input" id="${prefix}_cnt_goal" min="0" value="${cfg.goal || 0}" /></div>
+          ${isCellModal ? `<div class="field"><label>값</label><input type="number" class="input" id="${prefix}_cnt_val" value="${cfg.value ?? 0}" /></div>` : ''}
+          <div class="field"><label>최대 (비우면 무제한)</label><input type="number" class="input" id="${prefix}_cnt_max" value="${App.esc(maxVal)}" placeholder="무제한" /></div>
+          <div class="field"><label>최소</label><input type="number" class="input" id="${prefix}_cnt_min" value="${minVal}" /></div>
         </div>
-        <label class="check-label"><input type="checkbox" id="${prefix}_cnt_gauge" ${cfg.showGauge ? 'checked' : ''} /> 칸별 게이지 바 표시 (황금 나침반 등)</label>
+        <div class="field-row">
+          <div class="field"><label>리셋 증감 (0 이외 시 기본값 무시)</label><input type="number" class="input" id="${prefix}_cnt_rdelta" value="${resetDelta}" /></div>
+          <div class="field"><label>기본값 (리셋 초기화)</label><input type="number" class="input" id="${prefix}_cnt_def" value="${defaultVal}" /></div>
+          <div class="field"><label>클릭 · 휠 단위</label><input type="number" class="input" id="${prefix}_cnt_step" min="1" value="${cfg.step || 1}" /></div>
+        </div>
+        <label class="check-label"><input type="checkbox" id="${prefix}_cnt_gauge" ${cfg.showGauge ? 'checked' : ''} /> 칸별 게이지 바 표시 (최대치 설정 시 표시)</label>
       </div>
 
       <div id="${prefix}_txt_box">
@@ -368,7 +399,7 @@
     const idx = list.findIndex(x => x.id === itemId);
     if (idx < 0) return;
     const item = list[idx];
-    const def = item.defaultCell || { type: 'checkbox', count: 1, step: 1, goal: 0, clearOnReset: true };
+    const def = item.defaultCell || { type: 'checkbox', count: 1, min: 0, max: null, resetDelta: 0, defaultVal: 0, step: 1, clearOnReset: true };
     const showDefault = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
     const curIcon = item.icon || '';
@@ -411,7 +442,7 @@
           <select class="select" id="ax_ctype">
             <option value="checkbox" ${def.type === 'checkbox' ? 'selected' : ''}>체크박스 (4상태 · 골드/더보기 지원)</option>
             <option value="rest" ${def.type === 'rest' ? 'selected' : ''}>휴식 게이지 (일일 리셋 시 자동 누적/소모)</option>
-            <option value="counter" ${def.type === 'counter' ? 'selected' : ''}>카운터 / 게이지 (황금 나침반 · 휠/±)</option>
+            <option value="counter" ${def.type === 'counter' ? 'selected' : ''}>카운터 / 게이지 (최대·최소·리셋증감·휠)</option>
             <option value="text" ${def.type === 'text' ? 'selected' : ''}>텍스트 메모</option>
             <option value="empty" ${def.type === 'empty' ? 'selected' : ''}>빈 칸</option>
           </select>
@@ -525,6 +556,7 @@
 
           if (showDefault && ctype) {
             const t = ctype.value;
+            const cntCfg = parseCounterInputs(body, 'ax', false);
             item.defaultCell = {
               type: t,
               count: t === 'rest'
@@ -536,9 +568,12 @@
               restGain: Math.max(0, parseInt(body.querySelector('#ax_rest_gain').value, 10) || 0),
               restCost: Math.max(0, parseInt(body.querySelector('#ax_rest_cost').value, 10) || 0),
               restMax: Math.max(20, parseInt(body.querySelector('#ax_rest_max').value, 10) || 100),
-              step: Math.max(1, parseInt(body.querySelector('#ax_cnt_step').value, 10) || 1),
-              goal: Math.max(0, parseInt(body.querySelector('#ax_cnt_goal').value, 10) || 0),
-              showGauge: body.querySelector('#ax_cnt_gauge').checked,
+              min: cntCfg.min,
+              max: cntCfg.max,
+              resetDelta: cntCfg.resetDelta,
+              defaultVal: cntCfg.defaultVal,
+              step: cntCfg.step,
+              showGauge: cntCfg.showGauge,
               clearOnReset: body.querySelector('#ax_txt_clear').checked
             };
           }
@@ -664,16 +699,30 @@
               obj.count = cnt; obj.restGain = gain; obj.restCost = cost; obj.restMax = max;
             }
           } else if (eff === 'counter') {
-            const step = Math.max(1, parseInt(body.querySelector('#cm_cnt_step').value, 10) || 1);
-            const goal = Math.max(0, parseInt(body.querySelector('#cm_cnt_goal').value, 10) || 0);
-            const gauge = body.querySelector('#cm_cnt_gauge').checked;
-            obj.value = Math.max(0, parseInt(body.querySelector('#cm_cnt_val').value, 10) || 0);
+            const cntCfg = parseCounterInputs(body, 'cm', true);
+            setOrInherit(obj, 'value', cntCfg.value, cntCfg.defaultVal);
             if (sameAsTpl) {
-              setOrInherit(obj, 'step', step, tpl.step ?? 1);
-              setOrInherit(obj, 'goal', goal, tpl.goal ?? 0);
-              setOrInherit(obj, 'showGauge', gauge, !!tpl.showGauge);
+              const tplMin = Number.isFinite(Number(tpl.min)) ? Number(tpl.min) : 0;
+              const rawTplMax = tpl.max;
+              let tplMax = (rawTplMax === '' || rawTplMax === null || rawTplMax === undefined) ? null
+                : (Number.isFinite(Number(rawTplMax)) ? Number(rawTplMax) : null);
+              if (tplMax !== null && tplMax < tplMin) tplMax = tplMin;
+              const tplDelta = Number.isFinite(Number(tpl.resetDelta)) ? Number(tpl.resetDelta) : 0;
+              const tplDef = App.clampCounter(Number.isFinite(Number(tpl.defaultVal)) ? Number(tpl.defaultVal) : tplMin, tplMin, tplMax);
+
+              setOrInherit(obj, 'min', cntCfg.min, tplMin);
+              setOrInherit(obj, 'max', cntCfg.max, tplMax);
+              setOrInherit(obj, 'resetDelta', cntCfg.resetDelta, tplDelta);
+              setOrInherit(obj, 'defaultVal', cntCfg.defaultVal, tplDef);
+              setOrInherit(obj, 'step', cntCfg.step, Math.max(1, parseInt(tpl.step ?? 1, 10) || 1));
+              setOrInherit(obj, 'showGauge', cntCfg.showGauge, !!tpl.showGauge);
             } else {
-              obj.step = step; obj.goal = goal; obj.showGauge = gauge;
+              obj.min = cntCfg.min;
+              obj.max = cntCfg.max;
+              obj.resetDelta = cntCfg.resetDelta;
+              obj.defaultVal = cntCfg.defaultVal;
+              obj.step = cntCfg.step;
+              obj.showGauge = cntCfg.showGauge;
             }
           } else if (eff === 'text') {
             const clr = body.querySelector('#cm_txt_clear').checked;

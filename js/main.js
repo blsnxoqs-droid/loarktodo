@@ -7,7 +7,8 @@
 
   const CELL_CONFIG_KEYS = [
     'type', 'count', 'goldTradable', 'goldBound', 'bonusCost',
-    'step', 'goal', 'showGauge', 'restMax', 'restGain', 'restCost',
+    'step', 'min', 'max', 'resetDelta', 'defaultVal', 'showGauge',
+    'restMax', 'restGain', 'restCost',
     'clearOnReset', 'cellColor', 'cycleId'
   ];
 
@@ -109,7 +110,10 @@
         goldBound: res.goldBound,
         bonusCost: res.bonusCost,
         step: res.step,
-        goal: res.goal,
+        min: res.min,
+        max: res.max,
+        resetDelta: res.resetDelta,
+        defaultVal: res.defaultVal,
         showGauge: res.showGauge,
         restMax: res.restMax,
         restGain: res.restGain,
@@ -163,9 +167,12 @@
       }
     } else if (cfg.type === 'counter') {
       obj.step = cfg.step;
-      obj.goal = cfg.goal;
+      obj.min = cfg.min;
+      obj.max = cfg.max;
+      obj.resetDelta = cfg.resetDelta;
+      obj.defaultVal = cfg.defaultVal;
       obj.showGauge = cfg.showGauge;
-      if (!configOnly) obj.value = snap.data.value;
+      if (!configOnly) obj.value = App.clampCounter(snap.data.value, cfg.min, cfg.max);
     } else if (cfg.type === 'text') {
       obj.clearOnReset = cfg.clearOnReset;
       if (!configOnly) obj.text = snap.data.text;
@@ -305,7 +312,7 @@
 
   function pasteAxis(boardId, axis, targetId, configOnly = false) {
     const snap = App.copiedAxis;
-    if (!snap) return;
+    if (!snap) return App.toast('먼저 복사할 행/열 제목칸을 선택해 주세요.', true);
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
@@ -387,7 +394,7 @@
 
   function appendCopiedAxisToBoard(boardId, targetAxis = null) {
     const snap = App.copiedAxis;
-    if (!snap) return App.toast('먼저 복사할 행/열 제목칸에서 Ctrl+C를 눌러주세요.', true);
+    if (!snap) return App.toast('먼저 복사할 행/열 제목칸에서 Ctrl+좌클릭 또는 Ctrl+C를 눌러주세요.', true);
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
@@ -494,6 +501,20 @@
     afterCheckMutation(board, rowId, colId, board.showGoldSummary && App.hasGoldConfig(resolved));
   }
 
+  function toggleWholeCellChecks(boardId, rowId, colId, targetState) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const { rows, cols } = App.getBoardAxes(board);
+    const r = rows.find(x => x.id === rowId);
+    const c = cols.find(x => x.id === colId);
+    if (!r || !c) return;
+    const cell = App.getResolvedCell(board, r, c);
+    if (cell.type !== 'checkbox' && cell.type !== 'rest') return;
+    const nextVal = cell.checks.every(v => v === targetState) ? 0 : targetState;
+    applyCheckValueToCell(board, r, c, nextVal);
+    afterCheckMutation(board, rowId, colId, board.showGoldSummary && App.hasGoldConfig(cell));
+  }
+
   function toggleBonus(boardId, rowId, colId, idx) {
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
@@ -553,8 +574,11 @@
     if (!r || !c) return;
 
     const resolved = App.getResolvedCell(board, r, c);
+    const next = App.clampCounter(resolved.value + delta, resolved.min, resolved.max);
+    if (next === resolved.value) return;
+
     const raw = App.ensureCellObj(board, rowId, colId);
-    raw.value = Math.max(0, (resolved.value || 0) + delta);
+    raw.value = next;
     App.save();
     App.refreshCell(boardId, rowId, colId);
   }
@@ -630,118 +654,159 @@
   });
   document.documentElement.addEventListener('mouseleave', () => { hoveredTarget = null; });
 
+  /* Prevent unwanted browser text/cell selection or input focus on Ctrl+Left-Click */
+  document.addEventListener('mousedown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+    if (document.getElementById('modal-backdrop')?.classList.contains('open')) return;
+    if (e.target.closest('.col-resizer, .row-resizer')) return;
+    if (e.target.closest('td.todo-cell, th[data-ctx="row"], th[data-ctx="col"]')) {
+      e.preventDefault();
+    }
+  });
+
   /* Global Click Delegation */
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.counter-wrap')) setActiveCounter(null);
     if (e.target.id === 'modal-backdrop') { App.closeModal(); return; }
 
-    const el = e.target.closest('[data-action]');
-    if (!el) return;
-    const act = el.dataset.action;
-
-    if (act === 'close-modal') App.closeModal();
-    else if (act === 'open-add-board') App.openBoardModal?.(null);
-    else if (act === 'open-board-modal') App.openBoardModal?.(el.dataset.boardId);
-    else if (act === 'open-roster') App.openRosterModal?.();
-    else if (act === 'sync-levels') App.syncAllLevels?.();
-    else if (act === 'open-cycles') App.openCyclesModal?.();
-    else if (act === 'open-icons') App.openIconsModal?.();
-    else if (act === 'open-theme') App.openThemeModal?.();
-    else if (act === 'open-cloud') App.openCloudModal?.();
-    else if (act === 'open-backup') App.openBackupModal?.();
-
-    else if (act === 'toggle-memo-panel') {
-      App.state.memoOpen = !App.state.memoOpen;
-      App.save(); App.renderMemoPanel?.();
-    }
-    else if (act === 'toggle-cascade') {
-      App.state.settings.cascadeGates = !App.state.settings.cascadeGates;
-      App.save(); App.renderGoldBar?.();
-      App.toast(`관문 연동 체크: ${App.state.settings.cascadeGates ? 'ON' : 'OFF'}`);
-    }
-    else if (act === 'config-gold-limit') openGoldLimitModal();
-    else if (act === 'toggle-dim-done') {
-      App.state.settings.dimCompleted = !App.state.settings.dimCompleted;
-      App.save(); App.renderGoldBar?.(); App.renderBoards();
-    }
-    else if (act === 'toggle-hide-done') {
-      App.state.settings.hideCompleted = !App.state.settings.hideCompleted;
-      App.save(); App.renderGoldBar?.(); App.renderBoards();
-    }
-    else if (act === 'select-server') {
-      App.state.settings.selectedServer = el.dataset.server;
-      App.save(); App.renderAll();
-    }
-    else if (act === 'edit-char-memo') {
-      e.stopPropagation();
-      editCharMemo(el.dataset.charId);
-    }
-    else if (act === 'edit-rest') {
-      const { boardId, rowId, colId } = el.dataset;
-      const board = App.state.boards.find(b => b.id === boardId);
-      if (!board) return;
-      const { rows, cols } = App.getBoardAxes(board);
-      const r = rows.find(x => x.id === rowId);
-      const c = cols.find(x => x.id === colId);
-      if (!r || !c) return;
-      const cell = App.getResolvedCell(board, r, c);
-      const input = prompt(`휴식 게이지 입력 (0 ~ ${cell.restMax}):`, String(cell.rest));
-      if (input === null) return;
-      const val = Math.max(0, Math.min(cell.restMax, parseInt(input, 10) || 0));
-      App.ensureCellObj(board, rowId, colId).rest = val;
-      App.save(); App.refreshCell(boardId, rowId, colId);
-    }
-    else if (act === 'toggle-pause') {
-      App.state.autoResetPaused = !App.state.autoResetPaused;
-      App.save(); App.renderTimers();
-      App.toast(App.state.autoResetPaused ? '자동 리셋을 중지했습니다.' : '자동 리셋을 다시 활성화했습니다.');
-    }
-    else if (act === 'manual-reset-cycle') {
-      const cyc = App.getCycleById(el.dataset.cycleId);
-      if (confirm(`"${cyc?.name}" 주기 숙제를 지금 모두 리셋하시겠습니까?`)) {
-        App.applyResetForCycle(el.dataset.cycleId, true);
+    // Ctrl+좌클릭: 칸 또는 행/열 제목칸 복사
+    if ((e.ctrlKey || e.metaKey) && !document.getElementById('modal-backdrop')?.classList.contains('open')) {
+      if (!e.target.closest('.col-resizer, .row-resizer')) {
+        const td = e.target.closest('td.todo-cell');
+        if (td) {
+          e.preventDefault();
+          copyCell(td.dataset.boardId, td.dataset.rowId, td.dataset.colId);
+          return;
+        }
+        const th = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
+        if (th) {
+          e.preventDefault();
+          const kind = th.dataset.ctx;
+          copyAxis(th.dataset.boardId, kind, kind === 'row' ? th.dataset.rowId : th.dataset.colId);
+          return;
+        }
       }
     }
-    else if (act === 'toggle-collapse') {
-      const b = App.state.boards.find(x => x.id === el.dataset.boardId);
-      if (!b) return;
-      b.collapsed = !b.collapsed;
-      App.save(); App.renderBoards();
+
+    if (!e.target.closest('td.todo-cell[data-cell-type="counter"]')) setActiveCounter(null);
+
+    const el = e.target.closest('[data-action]');
+    if (el) {
+      const act = el.dataset.action;
+
+      if (act === 'close-modal') App.closeModal();
+      else if (act === 'open-add-board') App.openBoardModal?.(null);
+      else if (act === 'open-board-modal') App.openBoardModal?.(el.dataset.boardId);
+      else if (act === 'open-roster') App.openRosterModal?.();
+      else if (act === 'sync-levels') App.syncAllLevels?.();
+      else if (act === 'open-cycles') App.openCyclesModal?.();
+      else if (act === 'open-icons') App.openIconsModal?.();
+      else if (act === 'open-theme') App.openThemeModal?.();
+      else if (act === 'open-cloud') App.openCloudModal?.();
+      else if (act === 'open-backup') App.openBackupModal?.();
+
+      else if (act === 'toggle-memo-panel') {
+        App.state.memoOpen = !App.state.memoOpen;
+        App.save(); App.renderMemoPanel?.();
+      }
+      else if (act === 'toggle-cascade') {
+        App.state.settings.cascadeGates = !App.state.settings.cascadeGates;
+        App.save(); App.renderGoldBar?.();
+        App.toast(`관문 연동 체크: ${App.state.settings.cascadeGates ? 'ON' : 'OFF'}`);
+      }
+      else if (act === 'config-gold-limit') openGoldLimitModal();
+      else if (act === 'toggle-dim-done') {
+        App.state.settings.dimCompleted = !App.state.settings.dimCompleted;
+        App.save(); App.renderGoldBar?.(); App.renderBoards();
+      }
+      else if (act === 'toggle-hide-done') {
+        App.state.settings.hideCompleted = !App.state.settings.hideCompleted;
+        App.save(); App.renderGoldBar?.(); App.renderBoards();
+      }
+      else if (act === 'select-server') {
+        App.state.settings.selectedServer = el.dataset.server;
+        App.save(); App.renderAll();
+      }
+      else if (act === 'edit-char-memo') {
+        e.stopPropagation();
+        editCharMemo(el.dataset.charId);
+      }
+      else if (act === 'edit-rest') {
+        const { boardId, rowId, colId } = el.dataset;
+        const board = App.state.boards.find(b => b.id === boardId);
+        if (!board) return;
+        const { rows, cols } = App.getBoardAxes(board);
+        const r = rows.find(x => x.id === rowId);
+        const c = cols.find(x => x.id === colId);
+        if (!r || !c) return;
+        const cell = App.getResolvedCell(board, r, c);
+        const input = prompt(`휴식 게이지 입력 (0 ~ ${cell.restMax}):`, String(cell.rest));
+        if (input === null) return;
+        const val = Math.max(0, Math.min(cell.restMax, parseInt(input, 10) || 0));
+        App.ensureCellObj(board, rowId, colId).rest = val;
+        App.save(); App.refreshCell(boardId, rowId, colId);
+      }
+      else if (act === 'toggle-pause') {
+        App.state.autoResetPaused = !App.state.autoResetPaused;
+        App.save(); App.renderTimers();
+        App.toast(App.state.autoResetPaused ? '자동 리셋을 중지했습니다.' : '자동 리셋을 다시 활성화했습니다.');
+      }
+      else if (act === 'manual-reset-cycle') {
+        const cyc = App.getCycleById(el.dataset.cycleId);
+        if (confirm(`"${cyc?.name}" 주기 숙제를 지금 모두 리셋하시겠습니까?`)) {
+          App.applyResetForCycle(el.dataset.cycleId, true);
+        }
+      }
+      else if (act === 'toggle-collapse') {
+        const b = App.state.boards.find(x => x.id === el.dataset.boardId);
+        if (!b) return;
+        b.collapsed = !b.collapsed;
+        App.save(); App.renderBoards();
+      }
+      else if (act === 'quick-add-row') {
+        const b = App.state.boards.find(x => x.id === el.dataset.boardId);
+        if (!b) return;
+        const isTaskAxis = b.orientation === 'char-col';
+        const name = prompt(isTaskAxis ? '추가할 행(숙제) 이름:' : '추가할 행 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.rows.length + 1}`);
+        if (!name || !name.trim()) return;
+        const rowItem = { id: App.uid('r'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
+        if (isTaskAxis) rowItem.defaultCell = { type: 'checkbox', count: 1 };
+        b.rows.push(rowItem);
+        App.save(); App.renderAll();
+      }
+      else if (act === 'quick-add-col') {
+        const b = App.state.boards.find(x => x.id === el.dataset.boardId);
+        if (!b) return;
+        const isTaskAxis = b.orientation !== 'char-col';
+        const name = prompt(isTaskAxis ? '추가할 열(숙제) 이름:' : '추가할 열 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.cols.length + 1}`);
+        if (!name || !name.trim()) return;
+        const colItem = { id: App.uid('c'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
+        if (isTaskAxis) colItem.defaultCell = { type: 'checkbox', count: 1 };
+        b.cols.push(colItem);
+        App.save(); App.renderAll();
+      }
+      else if (act === 'toggle-cb') {
+        toggleCheckbox(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10), e.altKey ? 'mid' : 'done');
+      }
+      else if (act === 'toggle-bonus') {
+        toggleBonus(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10));
+      }
+      else if (act === 'step-counter') {
+        e.stopPropagation();
+        stepCounter(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.delta, 10));
+      }
+      return;
     }
-    else if (act === 'quick-add-row') {
-      const b = App.state.boards.find(x => x.id === el.dataset.boardId);
-      if (!b) return;
-      const isTaskAxis = b.orientation === 'char-col';
-      const name = prompt(isTaskAxis ? '추가할 행(숙제) 이름:' : '추가할 행 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.rows.length + 1}`);
-      if (!name || !name.trim()) return;
-      const rowItem = { id: App.uid('r'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
-      if (isTaskAxis) rowItem.defaultCell = { type: 'checkbox', count: 1 };
-      b.rows.push(rowItem);
-      App.save(); App.renderAll();
-    }
-    else if (act === 'quick-add-col') {
-      const b = App.state.boards.find(x => x.id === el.dataset.boardId);
-      if (!b) return;
-      const isTaskAxis = b.orientation !== 'char-col';
-      const name = prompt(isTaskAxis ? '추가할 열(숙제) 이름:' : '추가할 열 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.cols.length + 1}`);
-      if (!name || !name.trim()) return;
-      const colItem = { id: App.uid('c'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
-      if (isTaskAxis) colItem.defaultCell = { type: 'checkbox', count: 1 };
-      b.cols.push(colItem);
-      App.save(); App.renderAll();
-    }
-    else if (act === 'toggle-cb') {
-      toggleCheckbox(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10), e.altKey ? 'mid' : 'done');
-    }
-    else if (act === 'toggle-bonus') {
-      toggleBonus(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10));
-    }
-    else if (act === 'step-counter') {
-      e.stopPropagation();
-      stepCounter(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.delta, 10));
-    }
-    else if (act === 'activate-counter') {
-      setActiveCounter(el.dataset.counterKey);
+
+    // 셀 빈 여백 클릭: 체크박스/휴게 전체 토글 · 카운터 휠 활성화
+    const td = e.target.closest('td.todo-cell');
+    if (!td || e.target.closest('input, button, .rest-bar-wrap')) return;
+    const { boardId, rowId, colId, cellType } = td.dataset;
+
+    if (cellType === 'counter') {
+      const cKey = `${boardId}|${rowId}|${colId}`;
+      setActiveCounter(App.activeCounterKey === cKey ? null : cKey);
+    } else if (cellType === 'checkbox' || cellType === 'rest') {
+      toggleWholeCellChecks(boardId, rowId, colId, e.altKey ? 2 : 1);
     }
   });
 
@@ -756,12 +821,12 @@
     bulkSetCheckboxes(header.dataset.boardId, kind, targetId, e.altKey ? 'toggle-mid' : 'toggle');
   });
 
-  /* Mouse Wheel on Active Counter */
+  /* Mouse Wheel anywhere inside Active Counter Cell */
   document.addEventListener('wheel', (e) => {
-    const wrap = e.target.closest('.counter-wrap.active');
-    if (!wrap) return;
+    const td = e.target.closest('td.todo-cell.counter-active');
+    if (!td) return;
     e.preventDefault();
-    const { boardId, rowId, colId } = wrap.dataset;
+    const { boardId, rowId, colId } = td.dataset;
     const board = App.state.boards.find(b => b.id === boardId);
     if (!board) return;
     const { rows, cols } = App.getBoardAxes(board);
@@ -787,7 +852,7 @@
     App.save();
   });
 
-  /* Right-Click -> Alt+우클릭: 스킵(⏸) 토글 / 일반 우클릭: 설정 팝업 바로 열기 */
+  /* Right-Click -> Ctrl+우클릭: 붙여넣기 / Alt+우클릭: 스킵(⏸) / 일반 우클릭: 설정 팝업 */
   document.addEventListener('contextmenu', (e) => {
     const target = e.target.closest('[data-ctx]');
     if (!target) return;
@@ -795,25 +860,23 @@
     const kind = target.dataset.ctx;
     const boardId = target.dataset.boardId;
 
+    if (e.ctrlKey || e.metaKey) {
+      if (kind === 'cell') {
+        pasteCell(boardId, target.dataset.rowId, target.dataset.colId, e.shiftKey);
+        return;
+      }
+      if (kind === 'row' || kind === 'col') {
+        pasteAxis(boardId, kind, kind === 'row' ? target.dataset.rowId : target.dataset.colId, e.shiftKey);
+        return;
+      }
+    }
+
     if (e.altKey) {
       if (kind === 'cell') {
         const { rowId, colId } = target.dataset;
         const cbBtn = e.target.closest('.cb-btn');
-        if (cbBtn) {
-          toggleCheckbox(boardId, rowId, colId, parseInt(cbBtn.dataset.idx, 10), 'skip');
-        } else {
-          const board = App.state.boards.find(b => b.id === boardId);
-          if (!board) return;
-          const { rows, cols } = App.getBoardAxes(board);
-          const r = rows.find(x => x.id === rowId);
-          const c = cols.find(x => x.id === colId);
-          if (!r || !c) return;
-          const cell = App.getResolvedCell(board, r, c);
-          if (cell.type !== 'checkbox' && cell.type !== 'rest') return;
-          const nextVal = cell.checks.every(v => v === 3) ? 0 : 3;
-          applyCheckValueToCell(board, r, c, nextVal);
-          afterCheckMutation(board, rowId, colId, board.showGoldSummary && App.hasGoldConfig(cell));
-        }
+        if (cbBtn) toggleCheckbox(boardId, rowId, colId, parseInt(cbBtn.dataset.idx, 10), 'skip');
+        else toggleWholeCellChecks(boardId, rowId, colId, 3);
         return;
       }
       if (kind === 'row' || kind === 'col') {

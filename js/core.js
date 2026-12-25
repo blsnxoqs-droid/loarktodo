@@ -70,6 +70,17 @@
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   App.fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
 
+  App.clampCounter = (val, min = 0, max = null) => {
+    const lo = Number.isFinite(Number(min)) ? Number(min) : 0;
+    let n = Number.isFinite(Number(val)) ? Number(val) : lo;
+    if (n < lo) n = lo;
+    if (max !== null && max !== '' && max !== undefined && Number.isFinite(Number(max))) {
+      const hi = Math.max(lo, Number(max));
+      if (n > hi) n = hi;
+    }
+    return n;
+  };
+
   App.compressIconFile = (file, maxSize = 48) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('이미지 파일을 읽을 수 없습니다.'));
@@ -189,6 +200,17 @@
     return '';
   };
 
+  function migrateCounterCfg(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    if ('goal' in cfg) {
+      if (cfg.max === undefined) {
+        const g = Number(cfg.goal);
+        cfg.max = Number.isFinite(g) && g > 0 ? g : null;
+      }
+      delete cfg.goal;
+    }
+  }
+
   /* State Management */
   App.createDefaultState = () => {
     const now = Date.now();
@@ -232,7 +254,7 @@
           rows: [
             { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
             { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', step: 100, goal: 600, showGauge: true } },
+            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', min: 0, max: 600, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } },
             { id: 'c_r1', label: '레이드 1', color: '#a855f7', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
             { id: 'c_r2', label: '레이드 2', color: '#ec4899', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
             { id: 'c_memo', label: '메모', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
@@ -252,7 +274,7 @@
             { id: 'r_2', label: '필드보스 / 카게', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0 },
             { id: 'r_3', label: '원정대 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0 }
           ],
-          cells: { 'cc_1::r_3': { type: 'counter', value: 0, step: 100, goal: 400, showGauge: true } }
+          cells: { 'cc_1::r_3': { type: 'counter', value: 0, min: 0, max: 400, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } }
         }
       ]
     };
@@ -280,9 +302,13 @@
       delete b.widthMode;
       if (b.cellColor === undefined) b.cellColor = '';
       if (b.showGoldSummary === undefined) b.showGoldSummary = b.type === 'roster';
+      b.rows.forEach(r => migrateCounterCfg(r?.defaultCell));
+      b.cols.forEach(c => migrateCounterCfg(c?.defaultCell));
       Object.values(b.cells).forEach(cell => {
-        if (cell && cell.color && !cell.cellColor) cell.cellColor = cell.color;
-        if (cell && 'color' in cell) delete cell.color;
+        if (!cell) return;
+        if (cell.color && !cell.cellColor) cell.cellColor = cell.color;
+        if ('color' in cell) delete cell.color;
+        migrateCounterCfg(cell);
       });
     });
     return s;
@@ -383,14 +409,28 @@
     const restConsumed = Array.isArray(own.restConsumed) ? own.restConsumed.slice(0, count) : [];
     while (restConsumed.length < count) restConsumed.push(0);
 
+    const min = Number.isFinite(Number(own.min ?? tpl.min)) ? Number(own.min ?? tpl.min) : 0;
+    const rawMax = own.max !== undefined ? own.max : tpl.max;
+    let max = (rawMax === '' || rawMax === null || rawMax === undefined) ? null
+      : (Number.isFinite(Number(rawMax)) ? Number(rawMax) : null);
+    if (max !== null && max < min) max = min;
+    const resetDelta = Number.isFinite(Number(own.resetDelta ?? tpl.resetDelta)) ? Number(own.resetDelta ?? tpl.resetDelta) : 0;
+    const defaultVal = App.clampCounter(
+      Number.isFinite(Number(own.defaultVal ?? tpl.defaultVal)) ? Number(own.defaultVal ?? tpl.defaultVal) : min,
+      min, max
+    );
+    const value = App.clampCounter(
+      own.value !== undefined && Number.isFinite(Number(own.value)) ? Number(own.value) : defaultVal,
+      min, max
+    );
+
     return {
       key, type, count, checks, bonusChecks, restConsumed,
       goldTradable: own.goldTradable !== undefined && own.goldTradable !== '' ? own.goldTradable : (tpl.goldTradable || ''),
       goldBound: own.goldBound !== undefined && own.goldBound !== '' ? own.goldBound : (tpl.goldBound || ''),
       bonusCost: own.bonusCost !== undefined && own.bonusCost !== '' ? own.bonusCost : (tpl.bonusCost || ''),
-      value: Number.isFinite(Number(own.value)) ? Number(own.value) : 0,
+      value, min, max, resetDelta, defaultVal,
       step: Math.max(1, parseInt(own.step ?? tpl.step ?? 1, 10) || 1),
-      goal: Math.max(0, parseInt(own.goal ?? tpl.goal ?? 0, 10) || 0),
       showGauge: own.showGauge !== undefined ? !!own.showGauge : !!tpl.showGauge,
       rest: Math.max(0, Math.min(200, Number.isFinite(Number(own.rest)) ? Number(own.rest) : 0)),
       restMax: Math.max(20, parseInt(own.restMax ?? tpl.restMax ?? 100, 10) || 100),
@@ -425,13 +465,20 @@
       raw.restConsumed = Array(cell.count).fill(0);
       return;
     }
+    if (cell.type === 'counter') {
+      if (cell.resetDelta !== 0) {
+        const raw = App.ensureCellObj(board, rowObj.id, colObj.id);
+        raw.value = App.clampCounter(cell.value + cell.resetDelta, cell.min, cell.max);
+      } else if (board.cells[cell.key]) {
+        board.cells[cell.key].value = cell.defaultVal;
+      }
+      return;
+    }
     const raw = board.cells[cell.key];
     if (!raw) return;
     if (cell.type === 'checkbox') {
       raw.checks = Array(cell.count).fill(0);
       raw.bonusChecks = Array(cell.count).fill(0);
-    } else if (cell.type === 'counter') {
-      raw.value = 0;
     } else if (cell.type === 'text' && cell.clearOnReset) {
       raw.text = '';
     }
@@ -443,7 +490,9 @@
       rows.forEach(r => cols.forEach(c => {
         const cell = App.getResolvedCell(board, r, c);
         if (App.getEffectiveCycleId(board, r, c, cell) === cycleId) {
-          if (cell.type === 'rest' || board.cells[cell.key]) App.resetSingleCell(board, r, c);
+          if (cell.type === 'rest' || (cell.type === 'counter' && cell.resetDelta !== 0) || board.cells[cell.key]) {
+            App.resetSingleCell(board, r, c);
+          }
         }
       }));
     });

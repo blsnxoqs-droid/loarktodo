@@ -131,18 +131,21 @@
     }
 
     if (cell.type === 'counter') {
-      const cKey = `${boardId}|${rowObj.id}|${colObj.id}`;
-      const isActive = App.activeCounterKey === cKey;
-      const met = cell.goal > 0 && cell.value >= cell.goal;
-      const valText = cell.goal > 0 ? `${cell.value}/${cell.goal}` : `${cell.value}`;
+      const hasMax = cell.max !== null && cell.max !== undefined;
+      const atMin = cell.value <= cell.min;
+      const atMax = hasMax && cell.value >= cell.max;
+      const met = hasMax && cell.value >= cell.max && cell.max > cell.min;
+      const valText = hasMax ? `${cell.value}/${cell.max}` : `${cell.value}`;
 
       let gaugeHtml = '';
-      if (cell.showGauge && cell.goal > 0) {
-        const blocks = Math.min(10, Math.max(1, Math.ceil(cell.goal / Math.max(1, cell.step))));
-        const unit = cell.goal / blocks;
+      if (cell.showGauge && hasMax && cell.max > cell.min) {
+        const range = cell.max - cell.min;
+        const blocks = Math.min(10, Math.max(1, Math.ceil(range / Math.max(1, cell.step))));
+        const unit = range / blocks;
+        const prog = cell.value - cell.min;
         const bList = [];
         for (let i = 0; i < blocks; i++) {
-          const pct = Math.max(0, Math.min(100, ((cell.value - i * unit) / unit) * 100));
+          const pct = Math.max(0, Math.min(100, ((prog - i * unit) / unit) * 100));
           bList.push(`<span class="seg-block ${pct >= 100 ? 'full' : ''}"><span class="seg-block-fill" style="display:block;width:${pct}%;"></span></span>`);
         }
         gaugeHtml = `<div class="seg-gauge">${bList.join('')}</div>`;
@@ -150,10 +153,10 @@
 
       return `
         <div class="counter-stack">
-          <div class="counter-wrap ${isActive ? 'active' : ''}" data-action="activate-counter" data-counter-key="${App.esc(cKey)}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="클릭 후 마우스 휠로 ±${cell.step} 증감">
-            <button class="counter-btn" data-action="step-counter" data-delta="${-cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
+          <div class="counter-wrap" title="칸 아무 데나 클릭 후 마우스 휠로 ±${cell.step} 증감">
+            <button class="counter-btn ${atMin ? 'at-limit' : ''}" data-action="step-counter" data-delta="${-cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
             <span class="counter-val ${met ? 'goal-met' : ''}">${App.esc(valText)}</span>
-            <button class="counter-btn" data-action="step-counter" data-delta="${cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
+            <button class="counter-btn ${atMax ? 'at-limit' : ''}" data-action="step-counter" data-delta="${cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
           </div>
           ${gaugeHtml}
         </div>
@@ -284,7 +287,7 @@
                 ${getHeaderGoldPill(col)}
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+C/V: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
+          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
         }).join('');
 
         const goldColHeader = showCharGoldCol ? `<th>골드 합계</th>` : '';
@@ -305,11 +308,13 @@
             const cellColorCls = effCellColor ? 'has-cell-color' : '';
             const cellColorStyle = effCellColor ? `--cell-accent:${App.esc(effCellColor)};` : '';
             const colDim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
-            return `<td class="todo-cell ${cellColorCls} ${colDim}" style="${cellColorStyle}" data-ctx="cell" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
+            const clickableCls = (cell.type === 'checkbox' || cell.type === 'rest' || cell.type === 'counter') ? 'is-clickable' : '';
+            const activeCls = (cell.type === 'counter' && App.activeCounterKey === `${board.id}|${row.id}|${col.id}`) ? 'counter-active' : '';
+            return `<td class="todo-cell ${cellColorCls} ${colDim} ${clickableCls} ${activeCls}" style="${cellColorStyle}" data-ctx="cell" data-cell-type="${App.esc(cell.type)}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
           }).join('');
 
           const goldTd = showCharGoldCol ? `<td class="gold-summary-cell">${formatCharGoldHtml(goldData.byChar[row.id])}</td>` : '';
-          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+C/V: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}${goldTd}</tr>`;
+          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}${goldTd}</tr>`;
         }).join('');
 
         const goldFooterRow = showCharGoldRow
@@ -759,6 +764,9 @@
     if (!td) return;
     const cell = App.getResolvedCell(board, r, c);
     const effCellColor = App.getEffectiveCellColor(board, r, c, cell);
+    td.dataset.cellType = cell.type;
+    td.classList.toggle('is-clickable', cell.type === 'checkbox' || cell.type === 'rest' || cell.type === 'counter');
+    td.classList.toggle('counter-active', cell.type === 'counter' && App.activeCounterKey === `${boardId}|${rowId}|${colId}`);
     td.classList.toggle('has-cell-color', !!effCellColor);
     if (effCellColor) td.style.setProperty('--cell-accent', effCellColor);
     else td.style.removeProperty('--cell-accent');
