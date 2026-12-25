@@ -56,7 +56,7 @@
   App.openBoardModal = (boardId = null) => {
     const isNew = !boardId;
     const board = isNew
-      ? { title: '새 숙제 표', type: 'roster', orientation: 'char-col', headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', showGoldSummary: true }
+      ? { title: '새 숙제 표', type: 'roster', orientation: 'char-col', headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly' }
       : App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
@@ -105,11 +105,7 @@
         <label>표 기본 리셋 주기 (상속 기준)</label>
         <select class="select" id="bm_cycle">${App.buildCycleOptions(board.cycleId || 'none', false)}</select>
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        <label class="check-label">
-          <input type="checkbox" id="bm_gold_sum" ${board.showGoldSummary ? 'checked' : ''} />
-          이 표의 골드 합계 표시 및 상단 총합에 포함
-        </label>
+      <div>
         <label class="check-label">
           <input type="checkbox" id="bm_stretch" ${board.stretchCols ? 'checked' : ''} />
           창이 넓을 때 안쪽 칸도 창 너비에 맞춰 늘리기 (해제 시 안쪽 칸 길이 고정)
@@ -159,30 +155,29 @@
           const cycleId = body.querySelector('#bm_cycle').value;
           const color = body.querySelector('#bm_color_text').value.trim();
           const cellColor = body.querySelector('#bm_cell_color_text').value.trim();
-          const showGoldSummary = body.querySelector('#bm_gold_sum').checked;
 
           if (isNew) {
             let initRows = [];
             let initCols = [];
             if (type === 'roster') {
               if (orientation === 'char-col') {
-                initRows = [{ id: App.uid('r'), label: '숙제 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initRows = [{ id: App.uid('r'), label: '숙제 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               } else {
-                initCols = [{ id: App.uid('c'), label: '숙제 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '숙제 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               }
             } else {
               if (orientation === 'char-col') {
-                initRows = [{ id: App.uid('r'), label: '진행', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
-                initCols = [{ id: App.uid('c'), label: '항목 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 }];
+                initRows = [{ id: App.uid('r'), label: '진행', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initCols = [{ id: App.uid('c'), label: '항목 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 }];
               } else {
-                initRows = [{ id: App.uid('r'), label: '항목 1', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 }];
-                initCols = [{ id: App.uid('c'), label: '진행', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
+                initRows = [{ id: App.uid('r'), label: '항목 1', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 }];
+                initCols = [{ id: App.uid('c'), label: '진행', goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0, defaultCell: { type: 'checkbox', count: 1 } }];
               }
             }
 
             App.state.boards.push({
               id: App.uid('bd'), title, type, orientation, headerWidth, defaultColWidth, stretchCols,
-              color, cellColor, cycleId, collapsed: false, showGoldSummary, charMeta: {},
+              color, cellColor, cycleId, collapsed: false, charMeta: {},
               rows: initRows, cols: initCols, cells: {}
             });
           } else {
@@ -205,7 +200,6 @@
             board.cycleId = cycleId;
             board.color = color;
             board.cellColor = cellColor;
-            board.showGoldSummary = showGoldSummary;
           }
           App.save(); App.renderAll(); App.closeModal();
         });
@@ -237,23 +231,9 @@
     return `
       <div class="sub-box" id="${prefix}_cb_box">
         <div class="field-row">
-          <div class="field" style="max-width:130px;">
-            <label>체크박스(관문) 수</label>
+          <div class="field" style="max-width:160px;">
+            <label>체크박스 수 (1~20)</label>
             <input type="number" class="input" id="${prefix}_cb_count" min="1" max="20" value="${cfg.count || 1}" />
-          </div>
-          <div class="field">
-            <label>거래가능 골드 (관문별 쉼표 구분)</label>
-            <input class="input" id="${prefix}_gold_t" value="${App.esc(cfg.goldTradable || '')}" placeholder="예: 7000, 11000" />
-          </div>
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label>귀속 골드 (혼합 보상·싱글 등)</label>
-            <input class="input" id="${prefix}_gold_b" value="${App.esc(cfg.goldBound || '')}" placeholder="예: 3000, 5000" />
-          </div>
-          <div class="field">
-            <label>더보기 비용 (입력 시 '더' 버튼 생성)</label>
-            <input class="input" id="${prefix}_bonus" value="${App.esc(cfg.bonusCost || '')}" placeholder="예: 1500, 2000" />
           </div>
         </div>
       </div>
@@ -282,6 +262,17 @@
         <label class="check-label"><input type="checkbox" id="${prefix}_cnt_gauge" ${cfg.showGauge ? 'checked' : ''} /> 칸별 게이지 바 표시 (최대치 설정 시 표시)</label>
       </div>
 
+      <div class="sub-box" id="${prefix}_subtext_box">
+        <label class="check-label"><input type="checkbox" id="${prefix}_sub_show" ${cfg.showSubText ? 'checked' : ''} /> 하단 입력칸 표시 (난이도 · 고정팟 · 메모 등)</label>
+        <label class="check-label"><input type="checkbox" id="${prefix}_sub_clear" ${cfg.clearSubTextOnReset ? 'checked' : ''} /> 리셋 시 하단 입력칸도 비우기 (기본: 유지)</label>
+        ${isCellModal ? `
+          <div class="field">
+            <label>하단 입력칸 내용</label>
+            <input class="input" id="${prefix}_sub_val" value="${App.esc(cfg.subText || '')}" placeholder="예: 하드, 노노하, 싱글, 목 9시" />
+          </div>
+        ` : ''}
+      </div>
+
       <div id="${prefix}_txt_box">
         <label class="check-label"><input type="checkbox" id="${prefix}_txt_clear" ${cfg.clearOnReset !== false ? 'checked' : ''} /> 리셋 시 텍스트 비우기 (해제 시 유지)</label>
       </div>
@@ -292,6 +283,7 @@
     body.querySelector(`#${prefix}_cb_box`).style.display = effType === 'checkbox' ? '' : 'none';
     body.querySelector(`#${prefix}_rest_box`).style.display = effType === 'rest' ? '' : 'none';
     body.querySelector(`#${prefix}_cnt_box`).style.display = effType === 'counter' ? '' : 'none';
+    body.querySelector(`#${prefix}_subtext_box`).style.display = (effType === 'checkbox' || effType === 'rest' || effType === 'counter') ? '' : 'none';
     body.querySelector(`#${prefix}_txt_box`).style.display = effType === 'text' ? '' : 'none';
   }
 
@@ -399,18 +391,30 @@
     const idx = list.findIndex(x => x.id === itemId);
     if (idx < 0) return;
     const item = list[idx];
-    const def = item.defaultCell || { type: 'checkbox', count: 1, min: 0, max: null, resetDelta: 0, defaultVal: 0, step: 1, clearOnReset: true };
+    const def = item.defaultCell || { type: 'checkbox', count: 1, min: 0, max: null, resetDelta: 0, defaultVal: 0, step: 1, showSubText: false, clearSubTextOnReset: false, clearOnReset: true };
     const showDefault = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
     const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
     const curIcon = item.icon || '';
     const curIconMode = item.iconMode || 'original';
+    const curGoldTag = item.goldTag || '';
 
     const bodyHtml = `
       ${buildAxisQuickBar(axisKo, false)}
       <div class="field-row">
         <div class="field"><label>${axisKo} 이름</label><input class="input" id="ax_label" value="${App.esc(item.label)}" /></div>
+        <div class="field" style="max-width:170px;">
+          <label>제목칸 골드 표시</label>
+          <select class="select" id="ax_gold_tag">
+            <option value="" ${!curGoldTag ? 'selected' : ''}>표시 안 함</option>
+            <option value="gold" ${curGoldTag === 'gold' ? 'selected' : ''}>골드</option>
+            <option value="bound" ${curGoldTag === 'bound' ? 'selected' : ''}>귀속골드</option>
+            <option value="both" ${curGoldTag === 'both' ? 'selected' : ''}>골+귀</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
-        <div class="field" style="max-width:155px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
+        <div class="field" style="max-width:170px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
       </div>
 
       <div class="field">
@@ -440,7 +444,7 @@
         <div class="field">
           <label>기본 셀 타입</label>
           <select class="select" id="ax_ctype">
-            <option value="checkbox" ${def.type === 'checkbox' ? 'selected' : ''}>체크박스 (4상태 · 골드/더보기 지원)</option>
+            <option value="checkbox" ${def.type === 'checkbox' ? 'selected' : ''}>체크박스 (4상태 · 연속체크 지원)</option>
             <option value="rest" ${def.type === 'rest' ? 'selected' : ''}>휴식 게이지 (일일 리셋 시 자동 누적/소모)</option>
             <option value="counter" ${def.type === 'counter' ? 'selected' : ''}>카운터 / 게이지 (최대·최소·리셋증감·휠)</option>
             <option value="text" ${def.type === 'text' ? 'selected' : ''}>텍스트 메모</option>
@@ -545,6 +549,7 @@
         });
         footer.querySelector('#ax_save').addEventListener('click', () => {
           item.label = body.querySelector('#ax_label').value.trim() || item.label;
+          item.goldTag = body.querySelector('#ax_gold_tag').value || '';
           item.icon = iconInp.value.trim();
           item.iconMode = iconModeSel.value || 'original';
           item.cycleId = body.querySelector('#ax_cycle').value;
@@ -562,9 +567,6 @@
               count: t === 'rest'
                 ? Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_rest_cnt').value, 10) || 1))
                 : Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_cb_count').value, 10) || 1)),
-              goldTradable: body.querySelector('#ax_gold_t').value.trim(),
-              goldBound: body.querySelector('#ax_gold_b').value.trim(),
-              bonusCost: body.querySelector('#ax_bonus').value.trim(),
               restGain: Math.max(0, parseInt(body.querySelector('#ax_rest_gain').value, 10) || 0),
               restCost: Math.max(0, parseInt(body.querySelector('#ax_rest_cost').value, 10) || 0),
               restMax: Math.max(20, parseInt(body.querySelector('#ax_rest_max').value, 10) || 100),
@@ -574,6 +576,8 @@
               defaultVal: cntCfg.defaultVal,
               step: cntCfg.step,
               showGauge: cntCfg.showGauge,
+              showSubText: body.querySelector('#ax_sub_show').checked,
+              clearSubTextOnReset: body.querySelector('#ax_sub_clear').checked,
               clearOnReset: body.querySelector('#ax_txt_clear').checked
             };
           }
@@ -617,7 +621,7 @@
           <label>셀 타입</label>
           <select class="select" id="cm_type">
             <option value="" ${!raw.type ? 'selected' : ''}>기본값 따름 (${App.esc(tpl.type || 'checkbox')})</option>
-            <option value="checkbox" ${raw.type === 'checkbox' ? 'selected' : ''}>체크박스 (골드/더보기)</option>
+            <option value="checkbox" ${raw.type === 'checkbox' ? 'selected' : ''}>체크박스 (4상태)</option>
             <option value="rest" ${raw.type === 'rest' ? 'selected' : ''}>휴식 게이지</option>
             <option value="counter" ${raw.type === 'counter' ? 'selected' : ''}>카운터 / 게이지</option>
             <option value="text" ${raw.type === 'text' ? 'selected' : ''}>텍스트 메모</option>
@@ -673,17 +677,8 @@
 
           if (eff === 'checkbox') {
             const cnt = Math.max(1, Math.min(20, parseInt(body.querySelector('#cm_cb_count').value, 10) || 1));
-            const gt = body.querySelector('#cm_gold_t').value.trim();
-            const gb = body.querySelector('#cm_gold_b').value.trim();
-            const bn = body.querySelector('#cm_bonus').value.trim();
-            if (sameAsTpl) {
-              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
-              setOrInherit(obj, 'goldTradable', gt, tpl.goldTradable || '');
-              setOrInherit(obj, 'goldBound', gb, tpl.goldBound || '');
-              setOrInherit(obj, 'bonusCost', bn, tpl.bonusCost || '');
-            } else {
-              obj.count = cnt; obj.goldTradable = gt; obj.goldBound = gb; obj.bonusCost = bn;
-            }
+            if (sameAsTpl) setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
+            else obj.count = cnt;
           } else if (eff === 'rest') {
             const cnt = Math.max(1, Math.min(20, parseInt(body.querySelector('#cm_rest_cnt').value, 10) || 1));
             const gain = Math.max(0, parseInt(body.querySelector('#cm_rest_gain').value, 10) || 0);
@@ -728,6 +723,25 @@
             const clr = body.querySelector('#cm_txt_clear').checked;
             if (sameAsTpl) setOrInherit(obj, 'clearOnReset', clr, tpl.clearOnReset !== false);
             else obj.clearOnReset = clr;
+          }
+
+          if (eff === 'checkbox' || eff === 'rest' || eff === 'counter') {
+            const subShow = body.querySelector('#cm_sub_show').checked;
+            const subClear = body.querySelector('#cm_sub_clear').checked;
+            const subVal = body.querySelector('#cm_sub_val').value;
+            if (sameAsTpl) {
+              setOrInherit(obj, 'showSubText', subShow, !!tpl.showSubText);
+              setOrInherit(obj, 'clearSubTextOnReset', subClear, !!tpl.clearSubTextOnReset);
+            } else {
+              obj.showSubText = subShow;
+              obj.clearSubTextOnReset = subClear;
+            }
+            if (subVal) obj.subText = subVal;
+            else delete obj.subText;
+          } else {
+            delete obj.showSubText;
+            delete obj.clearSubTextOnReset;
+            delete obj.subText;
           }
 
           const cyc = body.querySelector('#cm_cycle').value;

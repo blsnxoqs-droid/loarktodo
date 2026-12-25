@@ -6,9 +6,10 @@
   let bootReady = false;
 
   const CELL_CONFIG_KEYS = [
-    'type', 'count', 'goldTradable', 'goldBound', 'bonusCost',
+    'type', 'count',
     'step', 'min', 'max', 'resetDelta', 'defaultVal', 'showGauge',
     'restMax', 'restGain', 'restCost',
+    'showSubText', 'clearSubTextOnReset',
     'clearOnReset', 'cellColor', 'cycleId'
   ];
 
@@ -74,7 +75,6 @@
     }
 
     raw.checks = Array(cell.count).fill(nextVal);
-    if (nextVal === 0) raw.bonusChecks = Array(cell.count).fill(0);
   }
 
   function setCellCheckState(boardId, rowId, colId, nextVal) {
@@ -106,9 +106,6 @@
       config: {
         type: res.type,
         count: res.count,
-        goldTradable: res.goldTradable,
-        goldBound: res.goldBound,
-        bonusCost: res.bonusCost,
         step: res.step,
         min: res.min,
         max: res.max,
@@ -118,16 +115,18 @@
         restMax: res.restMax,
         restGain: res.restGain,
         restCost: res.restCost,
+        showSubText: res.showSubText,
+        clearSubTextOnReset: res.clearSubTextOnReset,
         clearOnReset: res.clearOnReset,
         cellColor: raw.cellColor || '',
         cycleId: raw.cycleId || ''
       },
       data: {
         checks: res.checks.slice(),
-        bonusChecks: res.bonusChecks.slice(),
         value: res.value,
         rest: res.rest,
         restConsumed: res.restConsumed.slice(),
+        subText: res.subText,
         text: res.text
       }
     };
@@ -148,22 +147,24 @@
 
     if (cfg.type === 'checkbox') {
       obj.count = cfg.count;
-      obj.goldTradable = cfg.goldTradable;
-      obj.goldBound = cfg.goldBound;
-      obj.bonusCost = cfg.bonusCost;
+      obj.showSubText = !!cfg.showSubText;
+      obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
       if (!configOnly) {
         obj.checks = snap.data.checks.slice();
-        obj.bonusChecks = snap.data.bonusChecks.slice();
+        if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
       }
     } else if (cfg.type === 'rest') {
       obj.count = cfg.count;
       obj.restMax = cfg.restMax;
       obj.restGain = cfg.restGain;
       obj.restCost = cfg.restCost;
+      obj.showSubText = !!cfg.showSubText;
+      obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
       if (!configOnly) {
         obj.checks = snap.data.checks.slice();
         obj.rest = snap.data.rest;
         obj.restConsumed = snap.data.restConsumed.slice();
+        if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
       }
     } else if (cfg.type === 'counter') {
       obj.step = cfg.step;
@@ -172,7 +173,12 @@
       obj.resetDelta = cfg.resetDelta;
       obj.defaultVal = cfg.defaultVal;
       obj.showGauge = cfg.showGauge;
-      if (!configOnly) obj.value = App.clampCounter(snap.data.value, cfg.min, cfg.max);
+      obj.showSubText = !!cfg.showSubText;
+      obj.clearSubTextOnReset = !!cfg.clearSubTextOnReset;
+      if (!configOnly) {
+        obj.value = App.clampCounter(snap.data.value, cfg.min, cfg.max);
+        if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
+      }
     } else if (cfg.type === 'text') {
       obj.clearOnReset = cfg.clearOnReset;
       if (!configOnly) obj.text = snap.data.text;
@@ -186,8 +192,7 @@
 
     applyCopiedToCell(board, rowId, colId, configOnly);
     App.save();
-    App.renderGoldBar?.();
-    if (board.showGoldSummary || App.state.settings.dimCompleted || App.state.settings.hideCompleted) {
+    if (App.state.settings.dimCompleted || App.state.settings.hideCompleted) {
       App.renderBoards();
     } else {
       App.refreshCell(boardId, rowId, colId);
@@ -231,6 +236,7 @@
       const m = board.charMeta?.[itemId] || {};
       meta = {
         label: '',
+        goldTag: '',
         icon: '',
         iconMode: 'original',
         color: m.color || '',
@@ -245,6 +251,7 @@
       if (!raw) return;
       meta = {
         label: raw.label || '',
+        goldTag: raw.goldTag || '',
         icon: raw.icon || '',
         iconMode: raw.iconMode || 'original',
         color: raw.color || '',
@@ -335,6 +342,7 @@
 
       if (!snap.isChar) {
         if (snap.meta.label) target.label = snap.meta.label;
+        target.goldTag = snap.meta.goldTag || '';
         target.icon = snap.meta.icon || '';
         target.iconMode = snap.meta.iconMode || 'original';
       }
@@ -409,6 +417,7 @@
     const newItem = {
       id: App.uid(axis === 'row' ? 'r' : 'c'),
       label: snap.meta.label || snap.sourceLabel || '복사된 항목',
+      goldTag: snap.meta.goldTag || '',
       icon: snap.meta.icon || '',
       iconMode: snap.meta.iconMode || 'original',
       color: snap.meta.color || '',
@@ -429,11 +438,10 @@
     App.toast(`➕ 복사한 "${newItem.label}"을(를) 새 ${axis === 'row' ? '행' : '열'}으로 추가했습니다.`);
   }
 
-  /* ===== Check / Bonus / Counter Mutations ===== */
-  function afterCheckMutation(board, rowId, colId, isGoldAffecting) {
+  /* ===== Check & Counter Mutations ===== */
+  function afterCheckMutation(board, rowId, colId) {
     App.save();
-    App.renderGoldBar?.();
-    if (isGoldAffecting || App.state.settings.dimCompleted || App.state.settings.hideCompleted) {
+    if (App.state.settings.dimCompleted || App.state.settings.hideCompleted) {
       App.renderBoards();
     } else {
       App.refreshCell(board.id, rowId, colId);
@@ -493,7 +501,7 @@
       raw.checks = checks;
       raw.rest = restVal;
       raw.restConsumed = consumed;
-      afterCheckMutation(board, rowId, colId, false);
+      afterCheckMutation(board, rowId, colId);
       return;
     }
 
@@ -512,7 +520,7 @@
     }
 
     raw.checks = checks;
-    afterCheckMutation(board, rowId, colId, board.showGoldSummary && App.hasGoldConfig(resolved));
+    afterCheckMutation(board, rowId, colId);
   }
 
   function toggleWholeCellChecks(boardId, rowId, colId, targetState) {
@@ -526,26 +534,7 @@
     if (cell.type !== 'checkbox' && cell.type !== 'rest') return;
     const nextVal = cell.checks.every(v => v === targetState) ? 0 : targetState;
     applyCheckValueToCell(board, r, c, nextVal);
-    afterCheckMutation(board, rowId, colId, board.showGoldSummary && App.hasGoldConfig(cell));
-  }
-
-  function toggleBonus(boardId, rowId, colId, idx) {
-    const board = App.state.boards.find(b => b.id === boardId);
-    if (!board) return;
-    const { rows, cols } = App.getBoardAxes(board);
-    const r = rows.find(x => x.id === rowId);
-    const c = cols.find(x => x.id === colId);
-    if (!r || !c) return;
-
-    const resolved = App.getResolvedCell(board, r, c);
-    const raw = App.ensureCellObj(board, rowId, colId);
-    const bArr = resolved.bonusChecks.slice();
-    bArr[idx] = bArr[idx] === 1 ? 0 : 1;
-    raw.bonusChecks = bArr;
-    App.save();
-    App.renderGoldBar?.();
-    if (board.showGoldSummary) App.renderBoards();
-    else App.refreshCell(boardId, rowId, colId);
+    afterCheckMutation(board, rowId, colId);
   }
 
   function bulkSetCheckboxes(boardId, scope, targetId, mode) {
@@ -575,7 +564,6 @@
     targets.forEach(({ r, c }) => applyCheckValueToCell(board, r, c, nextVal));
 
     App.save();
-    App.renderGoldBar?.();
     App.renderBoards();
   }
 
@@ -613,31 +601,6 @@
     ch.memo = next.trim();
     App.save();
     App.renderBoards();
-  }
-
-  function openGoldLimitModal() {
-    const st = App.state.settings;
-    App.openModal({
-      title: '캐릭터당 골드 레이드 횟수 제한',
-      bodyHtml: `
-        <div class="hint">지정 6캐릭(★)은 설정된 거래/귀속 골드대로, 7번째 캐릭터(☆)부터는 모든 골드가 자동으로 <b>귀속 골드</b>로 합산됩니다.</div>
-        <div class="field">
-          <label class="check-label"><input type="checkbox" id="gl_enforce" ${st.enforceGoldLimit ? 'checked' : ''} /> 캐릭터당 골드 획득 횟수 제한 적용</label>
-        </div>
-        <div class="field">
-          <label>캐릭터당 최대 골드 레이드 수 (기본 2회)</label>
-          <input type="number" class="input" id="gl_num" min="1" max="10" value="${st.goldLimitPerChar || 2}" />
-        </div>
-      `,
-      footerHtml: `<button class="btn" data-action="close-modal">취소</button><button class="btn btn-primary" id="gl_save">저장</button>`,
-      onMount: (body, footer) => {
-        footer.querySelector('#gl_save').addEventListener('click', () => {
-          st.enforceGoldLimit = body.querySelector('#gl_enforce').checked;
-          st.goldLimitPerChar = Math.max(1, Math.min(10, parseInt(body.querySelector('#gl_num').value, 10) || 2));
-          App.save(); App.renderAll(); App.closeModal();
-        });
-      }
-    });
   }
 
   /* Expose helpers for modals */
@@ -701,7 +664,9 @@
       }
     }
 
-    if (!e.target.closest('td.todo-cell[data-cell-type="counter"]')) setActiveCounter(null);
+    if (!e.target.closest('td.todo-cell[data-cell-type="counter"]') || e.target.closest('input')) {
+      setActiveCounter(null);
+    }
 
     const el = e.target.closest('[data-action]');
     if (el) {
@@ -724,17 +689,16 @@
       }
       else if (act === 'toggle-cascade') {
         App.state.settings.cascadeGates = !App.state.settings.cascadeGates;
-        App.save(); App.renderGoldBar?.();
-        App.toast(`관문 연동 체크: ${App.state.settings.cascadeGates ? 'ON' : 'OFF'}`);
+        App.save(); App.renderQuickBar?.();
+        App.toast(`연속체크: ${App.state.settings.cascadeGates ? 'ON' : 'OFF'}`);
       }
-      else if (act === 'config-gold-limit') openGoldLimitModal();
       else if (act === 'toggle-dim-done') {
         App.state.settings.dimCompleted = !App.state.settings.dimCompleted;
-        App.save(); App.renderGoldBar?.(); App.renderBoards();
+        App.save(); App.renderQuickBar?.(); App.renderBoards();
       }
       else if (act === 'toggle-hide-done') {
         App.state.settings.hideCompleted = !App.state.settings.hideCompleted;
-        App.save(); App.renderGoldBar?.(); App.renderBoards();
+        App.save(); App.renderQuickBar?.(); App.renderBoards();
       }
       else if (act === 'select-server') {
         App.state.settings.selectedServer = el.dataset.server;
@@ -782,7 +746,7 @@
         const isTaskAxis = b.orientation === 'char-col';
         const name = prompt(isTaskAxis ? '추가할 행(숙제) 이름:' : '추가할 행 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.rows.length + 1}`);
         if (!name || !name.trim()) return;
-        const rowItem = { id: App.uid('r'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
+        const rowItem = { id: App.uid('r'), label: name.trim(), goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', height: 0 };
         if (isTaskAxis) rowItem.defaultCell = { type: 'checkbox', count: 1 };
         b.rows.push(rowItem);
         App.save(); App.renderAll();
@@ -793,16 +757,13 @@
         const isTaskAxis = b.orientation !== 'char-col';
         const name = prompt(isTaskAxis ? '추가할 열(숙제) 이름:' : '추가할 열 이름:', `${isTaskAxis ? '숙제' : '항목'} ${b.cols.length + 1}`);
         if (!name || !name.trim()) return;
-        const colItem = { id: App.uid('c'), label: name.trim(), icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
+        const colItem = { id: App.uid('c'), label: name.trim(), goldTag: '', icon: '', iconMode: 'original', color: '', cellColor: '', cycleId: '', width: 0 };
         if (isTaskAxis) colItem.defaultCell = { type: 'checkbox', count: 1 };
         b.cols.push(colItem);
         App.save(); App.renderAll();
       }
       else if (act === 'toggle-cb') {
         toggleCheckbox(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10), e.altKey ? 'mid' : 'done');
-      }
-      else if (act === 'toggle-bonus') {
-        toggleBonus(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.idx, 10));
       }
       else if (act === 'step-counter') {
         e.stopPropagation();
@@ -851,10 +812,20 @@
     stepCounter(boardId, rowId, colId, e.deltaY < 0 ? step : -step);
   }, { passive: false });
 
-  /* Text Cell & Global Memo Auto Save */
+  /* Text Cell, Sub-Text Cell & Global Memo Auto Save */
   document.addEventListener('input', (e) => {
     if (e.target.id === 'global-memo-area') {
       App.state.memo = e.target.value;
+      App.save();
+      return;
+    }
+    const subInp = e.target.closest('input[data-subtext-cell]');
+    if (subInp) {
+      const board = App.state.boards.find(b => b.id === subInp.dataset.boardId);
+      if (!board) return;
+      const obj = App.ensureCellObj(board, subInp.dataset.rowId, subInp.dataset.colId);
+      if (subInp.value) obj.subText = subInp.value;
+      else delete obj.subText;
       App.save();
       return;
     }
@@ -909,7 +880,11 @@
   /* Keyboard Shortcuts: ESC, Ctrl+C, Ctrl+V, Ctrl+Shift+V (Cell + Row/Col Header) */
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      App.closeModal(); setActiveCounter(null);
+      App.closeModal();
+      setActiveCounter(null);
+      if (document.activeElement?.matches?.('input.text-cell-input, input.sub-text-input')) {
+        document.activeElement.blur();
+      }
       return;
     }
     if (document.getElementById('modal-backdrop')?.classList.contains('open')) return;

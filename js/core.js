@@ -68,7 +68,6 @@
   App.esc = (str) => String(str ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  App.fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
 
   App.clampCounter = (val, min = 0, max = null) => {
     const lo = Number.isFinite(Number(min)) ? Number(min) : 0;
@@ -200,7 +199,7 @@
     return '';
   };
 
-  function migrateCounterCfg(cfg) {
+  function cleanupLegacyCellCfg(cfg) {
     if (!cfg || typeof cfg !== 'object') return;
     if ('goal' in cfg) {
       if (cfg.max === undefined) {
@@ -209,6 +208,10 @@
       }
       delete cfg.goal;
     }
+    delete cfg.goldTradable;
+    delete cfg.goldBound;
+    delete cfg.bonusCost;
+    delete cfg.bonusChecks;
   }
 
   /* State Management */
@@ -222,8 +225,6 @@
       memo: '',
       memoOpen: false,
       settings: {
-        goldLimitPerChar: 2,
-        enforceGoldLimit: true,
         cascadeGates: true,
         showServerFilter: false,
         selectedServer: 'ALL',
@@ -250,29 +251,29 @@
       boards: [
         {
           id: 'bd_roster_1', title: '일일 · 주간 숙제', type: 'roster', orientation: 'char-col',
-          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: true, charMeta: {},
+          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
           rows: [
-            { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
-            { id: 'c_comp', label: '황금 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', min: 0, max: 600, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } },
-            { id: 'c_r1', label: '레이드 1', color: '#a855f7', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '7000, 11000', goldBound: '', bonusCost: '1500, 2000' } },
-            { id: 'c_r2', label: '레이드 2', color: '#ec4899', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, goldTradable: '8000, 14000', goldBound: '', bonusCost: '2000, 2500' } },
-            { id: 'c_memo', label: '메모', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'c_chaos', label: '쿠르잔 전선', goldTag: '', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_guard', label: '가디언 토벌', goldTag: '', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
+            { id: 'c_comp', label: '황금 나침반', goldTag: '', color: '#f59e0b', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'counter', min: 0, max: 600, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } },
+            { id: 'c_r1', label: '레이드 1', goldTag: 'gold', color: '#a855f7', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, showSubText: true, clearSubTextOnReset: false } },
+            { id: 'c_r2', label: '레이드 2', goldTag: 'both', color: '#ec4899', cellColor: '', cycleId: 'weekly', height: 0, defaultCell: { type: 'checkbox', count: 2, showSubText: true, clearSubTextOnReset: false } },
+            { id: 'c_memo', label: '메모', goldTag: '', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cols: [],
           cells: {}
         },
         {
           id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-col',
-          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, showGoldSummary: false, charMeta: {},
+          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
           rows: [
-            { id: 'cc_1', label: '진행', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } },
-            { id: 'cc_2', label: '비고', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
+            { id: 'cc_1', label: '진행', goldTag: '', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } },
+            { id: 'cc_2', label: '비고', goldTag: '', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
           ],
           cols: [
-            { id: 'r_1', label: '모험섬', color: '#22c55e', cellColor: '', cycleId: 'daily', width: 0 },
-            { id: 'r_2', label: '필드보스 / 카게', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0 },
-            { id: 'r_3', label: '원정대 나침반', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0 }
+            { id: 'r_1', label: '모험섬', goldTag: '', color: '#22c55e', cellColor: '', cycleId: 'daily', width: 0 },
+            { id: 'r_2', label: '필드보스 / 카게', goldTag: '', color: '#3b82f6', cellColor: '', cycleId: 'daily', width: 0 },
+            { id: 'r_3', label: '원정대 나침반', goldTag: '', color: '#f59e0b', cellColor: '', cycleId: 'weekly', width: 0 }
           ],
           cells: { 'cc_1::r_3': { type: 'counter', value: 0, min: 0, max: 400, resetDelta: 0, defaultVal: 0, step: 100, showGauge: true } }
         }
@@ -285,6 +286,8 @@
     const s = Object.assign({}, def, raw || {});
     s.updatedAt = Number(raw?.updatedAt) || 0;
     s.settings = Object.assign({}, def.settings, raw?.settings || {});
+    delete s.settings.goldLimitPerChar;
+    delete s.settings.enforceGoldLimit;
     s.theme = Object.assign({}, def.theme, raw?.theme || {});
     s.theme.colors = Object.assign({}, def.theme.colors, raw?.theme?.colors || {});
     if (!Array.isArray(s.cycles) || !s.cycles.length) s.cycles = def.cycles;
@@ -300,15 +303,21 @@
       b.defaultColWidth = Number(b.defaultColWidth) || 0;
       b.stretchCols = !!b.stretchCols;
       delete b.widthMode;
+      delete b.showGoldSummary;
       if (b.cellColor === undefined) b.cellColor = '';
-      if (b.showGoldSummary === undefined) b.showGoldSummary = b.type === 'roster';
-      b.rows.forEach(r => migrateCounterCfg(r?.defaultCell));
-      b.cols.forEach(c => migrateCounterCfg(c?.defaultCell));
+      b.rows.forEach(r => {
+        if (r && r.goldTag === undefined) r.goldTag = '';
+        cleanupLegacyCellCfg(r?.defaultCell);
+      });
+      b.cols.forEach(c => {
+        if (c && c.goldTag === undefined) c.goldTag = '';
+        cleanupLegacyCellCfg(c?.defaultCell);
+      });
       Object.values(b.cells).forEach(cell => {
         if (!cell) return;
         if (cell.color && !cell.cellColor) cell.cellColor = cell.color;
         if ('color' in cell) delete cell.color;
-        migrateCounterCfg(cell);
+        cleanupLegacyCellCfg(cell);
       });
     });
     return s;
@@ -404,8 +413,6 @@
     const count = Math.max(1, Math.min(20, parseInt(own.count ?? tpl.count ?? 1, 10) || 1));
     const checks = Array.isArray(own.checks) ? own.checks.slice(0, count) : [];
     while (checks.length < count) checks.push(0);
-    const bonusChecks = Array.isArray(own.bonusChecks) ? own.bonusChecks.slice(0, count) : [];
-    while (bonusChecks.length < count) bonusChecks.push(0);
     const restConsumed = Array.isArray(own.restConsumed) ? own.restConsumed.slice(0, count) : [];
     while (restConsumed.length < count) restConsumed.push(0);
 
@@ -428,16 +435,16 @@
     const rest = Math.max(0, Math.min(restMax, Number.isFinite(Number(own.rest)) ? Number(own.rest) : 0));
 
     return {
-      key, type, count, checks, bonusChecks, restConsumed,
-      goldTradable: own.goldTradable !== undefined && own.goldTradable !== '' ? own.goldTradable : (tpl.goldTradable || ''),
-      goldBound: own.goldBound !== undefined && own.goldBound !== '' ? own.goldBound : (tpl.goldBound || ''),
-      bonusCost: own.bonusCost !== undefined && own.bonusCost !== '' ? own.bonusCost : (tpl.bonusCost || ''),
+      key, type, count, checks, restConsumed,
       value, min, max, resetDelta, defaultVal,
       step: Math.max(1, parseInt(own.step ?? tpl.step ?? 1, 10) || 1),
       showGauge: own.showGauge !== undefined ? !!own.showGauge : !!tpl.showGauge,
       rest, restMax,
       restGain: Math.max(0, parseInt(own.restGain ?? tpl.restGain ?? 20, 10) || 20),
       restCost: Math.max(0, parseInt(own.restCost ?? tpl.restCost ?? 40, 10) || 40),
+      showSubText: own.showSubText !== undefined ? !!own.showSubText : !!tpl.showSubText,
+      clearSubTextOnReset: own.clearSubTextOnReset !== undefined ? !!own.clearSubTextOnReset : !!tpl.clearSubTextOnReset,
+      subText: own.subText ?? '',
       text: own.text ?? '',
       clearOnReset: own.clearOnReset !== undefined ? !!own.clearOnReset : (tpl.clearOnReset !== undefined ? !!tpl.clearOnReset : true),
       cellColor: own.cellColor || '',
@@ -465,14 +472,17 @@
       raw.rest = Math.min(cell.restMax, (cell.rest || 0) + missed * cell.restGain);
       raw.checks = Array(cell.count).fill(0);
       raw.restConsumed = Array(cell.count).fill(0);
+      if (cell.showSubText && cell.clearSubTextOnReset) raw.subText = '';
       return;
     }
     if (cell.type === 'counter') {
       if (cell.resetDelta !== 0) {
         const raw = App.ensureCellObj(board, rowObj.id, colObj.id);
         raw.value = App.clampCounter(cell.value + cell.resetDelta, cell.min, cell.max);
+        if (cell.showSubText && cell.clearSubTextOnReset) raw.subText = '';
       } else if (board.cells[cell.key]) {
         board.cells[cell.key].value = cell.defaultVal;
+        if (cell.showSubText && cell.clearSubTextOnReset) board.cells[cell.key].subText = '';
       }
       return;
     }
@@ -480,7 +490,7 @@
     if (!raw) return;
     if (cell.type === 'checkbox') {
       raw.checks = Array(cell.count).fill(0);
-      raw.bonusChecks = Array(cell.count).fill(0);
+      if (cell.showSubText && cell.clearSubTextOnReset) raw.subText = '';
     } else if (cell.type === 'text' && cell.clearOnReset) {
       raw.text = '';
     }
