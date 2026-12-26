@@ -114,7 +114,7 @@
       let barsHtml = '';
       if (cell.restMax > 0) {
         const unitBase = cell.restGain > 0 ? cell.restGain : (cell.restMax >= 20 ? 20 : cell.restMax);
-        const segCount = Math.min(10, Math.max(1, Math.ceil(App.round2(cell.restMax / Math.max(0.01, unitBase)))));
+        const segCount = Math.min(5, Math.max(1, Math.ceil(App.round2(cell.restMax / Math.max(0.01, unitBase)))));
         const segUnit = cell.restMax / segCount;
         const segs = [];
         for (let i = 0; i < segCount; i++) {
@@ -148,7 +148,7 @@
       let gaugeHtml = '';
       if (cell.showGauge && hasMax && cell.max > cell.min) {
         const range = App.round2(cell.max - cell.min);
-        const blocks = Math.min(10, Math.max(1, Math.ceil(App.round2(range / Math.max(0.01, cell.step)))));
+        const blocks = Math.min(5, Math.max(1, Math.ceil(App.round2(range / Math.max(0.01, cell.step)))));
         const unit = range / blocks;
         const prog = cell.value - cell.min;
         const bList = [];
