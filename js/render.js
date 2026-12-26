@@ -251,6 +251,8 @@
         const tableStyle = isStretch ? `min-width:${totalW}px;` : `width:${totalW}px;`;
         const tableCls = isStretch ? 'todo-table mode-stretch' : 'todo-table';
 
+        const hRowDiv = getDividerProps({ dividerWidth: board.headerRowDividerWidth, dividerColor: board.headerRowDividerColor }, 'row');
+        const hColDiv = getDividerProps({ dividerWidth: board.headerColDividerWidth, dividerColor: board.headerColDividerColor }, 'col');
         const colDivMap = cols.map(col => getDividerProps(col, 'col'));
 
         const ths = cols.map((col, ci) => {
@@ -291,7 +293,7 @@
             return `<td class="todo-cell ${cellColorCls} ${colDim} ${clickableCls} ${activeCls} ${cDiv.cls}" style="${cellColorStyle}${cDiv.style}" data-ctx="cell" data-cell-type="${App.esc(cell.type)}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
           }).join('');
 
-          return `<tr class="${rowDim} ${rDiv.cls}" style="${rowHStyle}${rDiv.style}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="${HEADER_TITLE}">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}</tr>`;
+          return `<tr class="${rowDim} ${rDiv.cls}" style="${rowHStyle}${rDiv.style}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls} ${hColDiv.cls}" style="${accentStyle}${hColDiv.style}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="${HEADER_TITLE}">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}</tr>`;
         }).join('');
 
         bodyHtml = `
@@ -299,8 +301,8 @@
             <table class="${tableCls}" style="${tableStyle}">
               <colgroup>${colEls.join('')}</colgroup>
               <thead>
-                <tr>
-                  <th class="corner-cell"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>
+                <tr class="${hRowDiv.cls}" style="${hRowDiv.style}">
+                  <th class="corner-cell ${hColDiv.cls}" style="${hColDiv.style}" data-ctx="corner" data-board-id="${App.esc(board.id)}" title="우클릭: 제목칸 가로·세로 구분선 설정"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>
                   ${ths}
                 </tr>
               </thead>

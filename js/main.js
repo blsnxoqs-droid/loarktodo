@@ -954,6 +954,7 @@
     }
 
     if (kind === 'board') App.openBoardModal?.(boardId);
+    else if (kind === 'corner') App.openCornerModal?.(boardId);
     else if (kind === 'row') App.openAxisModal?.(boardId, 'row', target.dataset.rowId);
     else if (kind === 'col') App.openAxisModal?.(boardId, 'col', target.dataset.colId);
     else if (kind === 'cell') App.openCellModal?.(boardId, target.dataset.rowId, target.dataset.colId);

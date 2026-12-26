@@ -54,11 +54,11 @@
     });
   }
 
-  function buildDividerFields(axis, widthVal = 0, colorVal = '') {
+  function buildDividerFields(axis, widthVal = 0, colorVal = '', prefix = 'ax_div', customLabel = '') {
     const curW = Math.max(0, Math.min(16, Number(widthVal) || 0));
-    const posLabel = axis === 'row' ? '아래쪽 행 구분선' : '오른쪽 열 구분선';
+    const posLabel = customLabel || (axis === 'row' ? '아래쪽 행 구분선' : '오른쪽 열 구분선');
     const presetsHtml = DIVIDER_PRESETS.map(px => `
-      <button type="button" class="btn btn-sm ${curW === px ? 'btn-active' : ''}" data-div-preset="${px}">
+      <button type="button" class="btn btn-sm ${curW === px ? 'btn-active' : ''}" data-div-preset="${px}" data-div-for="${prefix}">
         ${px === 0 ? '없음' : `${px}px`}
       </button>
     `).join('');
@@ -66,24 +66,24 @@
     return `
       <div class="sub-box">
         <div class="field-row">
-          <div class="field" style="max-width:170px;">
-            <label>${posLabel} 굵기 (px, 0=없음)</label>
-            <input type="number" class="input" id="ax_div_w" min="0" max="16" value="${curW}" />
+          <div class="field" style="max-width:210px;">
+            <label>${App.esc(posLabel)} 굵기 (px, 0=없음)</label>
+            <input type="number" class="input" id="${prefix}_w" min="0" max="16" value="${curW}" />
           </div>
           <div class="field">
             <label>빠른 선택</label>
-            <div class="quick-bar" id="ax_div_presets">${presetsHtml}</div>
+            <div class="quick-bar" id="${prefix}_presets">${presetsHtml}</div>
           </div>
         </div>
-        ${App.buildColorField('ax_div_color', colorVal || '', '구분선 색상 (비우면 테마 기본 구분선 색 자동 적용)')}
+        ${App.buildColorField(`${prefix}_color`, colorVal || '', '구분선 색상 (비우면 테마 기본 구분선 색 자동 적용)')}
       </div>
     `;
   }
 
-  function bindDividerFields(body) {
-    App.bindColorField(body, 'ax_div_color');
-    const wInp = body.querySelector('#ax_div_w');
-    const presetBtns = Array.from(body.querySelectorAll('[data-div-preset]'));
+  function bindDividerFields(body, prefix = 'ax_div') {
+    App.bindColorField(body, `${prefix}_color`);
+    const wInp = body.querySelector(`#${prefix}_w`);
+    const presetBtns = Array.from(body.querySelectorAll(`[data-div-for="${prefix}"]`));
     if (!wInp) return;
 
     const syncActive = () => {
@@ -102,10 +102,10 @@
     });
   }
 
-  function readDividerInputs(body) {
-    const rawW = parseInt(body.querySelector('#ax_div_w')?.value, 10) || 0;
+  function readDividerInputs(body, prefix = 'ax_div') {
+    const rawW = parseInt(body.querySelector(`#${prefix}_w`)?.value, 10) || 0;
     const dividerWidth = rawW > 0 ? Math.max(1, Math.min(16, rawW)) : 0;
-    const dividerColor = body.querySelector('#ax_div_color_text')?.value.trim() || '';
+    const dividerColor = body.querySelector(`#${prefix}_color_text`)?.value.trim() || '';
     return { dividerWidth, dividerColor };
   }
 
@@ -281,6 +281,12 @@
               board.cols = board.rows;
               board.rows = tmp;
               board.cells = swapped;
+              const tmpDivW = board.headerRowDividerWidth;
+              const tmpDivC = board.headerRowDividerColor;
+              board.headerRowDividerWidth = board.headerColDividerWidth || 0;
+              board.headerRowDividerColor = board.headerColDividerColor || '';
+              board.headerColDividerWidth = tmpDivW || 0;
+              board.headerColDividerColor = tmpDivC || '';
               board.orientation = orientation;
             }
             board.title = title;
@@ -307,6 +313,52 @@
           App.state.boards = App.state.boards.filter(b => b.id !== board.id);
           App.save(); App.renderAll(); App.closeModal();
           App.toast('표를 삭제했습니다.');
+        });
+      }
+    });
+  };
+
+  App.openCornerModal = (boardId) => {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+
+    const bodyHtml = `
+      <div class="hint">
+        상단 제목줄·좌측 제목열과 본문 칸 사이를 나누는 구분선을 설정합니다.
+      </div>
+      ${buildDividerFields('row', board.headerRowDividerWidth, board.headerRowDividerColor, 'cn_row_div', '상단 제목줄 아래 가로 구분선')}
+      ${buildDividerFields('col', board.headerColDividerWidth, board.headerColDividerColor, 'cn_col_div', '좌측 제목열 오른쪽 세로 구분선')}
+    `;
+
+    App.openModal({
+      title: `제목칸 구분선 설정 (${board.title})`,
+      bodyHtml,
+      footerHtml: `
+        <button class="btn" id="cn_reset" style="margin-right:auto;">모두 없애기</button>
+        <button class="btn" data-action="close-modal">취소</button>
+        <button class="btn btn-primary" id="cn_save">저장</button>
+      `,
+      onMount: (body, footer) => {
+        bindDividerFields(body, 'cn_row_div');
+        bindDividerFields(body, 'cn_col_div');
+
+        footer.querySelector('#cn_reset').addEventListener('click', () => {
+          delete board.headerRowDividerWidth;
+          delete board.headerRowDividerColor;
+          delete board.headerColDividerWidth;
+          delete board.headerColDividerColor;
+          App.save(); App.renderBoards(); App.closeModal();
+          App.toast('제목칸 구분선을 모두 해제했습니다.');
+        });
+
+        footer.querySelector('#cn_save').addEventListener('click', () => {
+          const rDiv = readDividerInputs(body, 'cn_row_div');
+          const cDiv = readDividerInputs(body, 'cn_col_div');
+          board.headerRowDividerWidth = rDiv.dividerWidth;
+          board.headerRowDividerColor = rDiv.dividerColor;
+          board.headerColDividerWidth = cDiv.dividerWidth;
+          board.headerColDividerColor = cDiv.dividerColor;
+          App.save(); App.renderBoards(); App.closeModal();
         });
       }
     });
