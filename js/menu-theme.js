@@ -16,6 +16,13 @@
     ['danger', '경고 · 삭제 색']
   ];
 
+  function getNextCustomThemeName(list) {
+    const used = new Set((list || []).map(t => String(t.name || '').trim()));
+    let n = 1;
+    while (used.has(`내 테마 ${n}`)) n++;
+    return `내 테마 ${n}`;
+  }
+
   function renderSwatches(c) {
     return [c.bgMain, c.bgCard, c.accent, c.checkDone, c.gold, c.danger || '#ef4444']
       .map(hex => `<span class="preset-swatch" style="background:${App.esc(hex)};"></span>`)
@@ -33,7 +40,7 @@
 
   function renderCustomPresetCards(list, activeKey) {
     if (!list.length) {
-      return `<div style="font-size:0.84em;color:var(--text-muted);padding:4px 2px;">저장된 커스텀 테마가 없습니다. 아래에서 색상을 꾸민 뒤 이름을 적어 저장해 보세요.</div>`;
+      return `<div style="font-size:0.84em;color:var(--text-muted);padding:4px 2px;">저장된 커스텀 테마가 없습니다. 아래에서 색상을 꾸민 뒤 바로 저장해 보세요.</div>`;
     }
     const cards = list.map(t => `
       <div class="icon-tile-wrap" style="display:block;width:100%;">
@@ -82,7 +89,7 @@
         <div class="preset-group-label" style="margin:0;">내 커스텀 테마</div>
         <div id="th_custom_wrap">${renderCustomPresetCards(App.state.customThemes || [], draft.preset)}</div>
         <div style="display:flex;gap:6px;margin-top:2px;">
-          <input class="input" id="th_custom_name" placeholder="현재 색상 조합 저장 이름 (예: 내 레드 다크)" />
+          <input class="input" id="th_custom_name" placeholder="" />
           <button type="button" class="btn btn-primary" id="th_save_custom">💾 내 테마로 저장</button>
         </div>
       </div>
@@ -140,6 +147,7 @@
       onMount: (body, footer) => {
         const customWrap = body.querySelector('#th_custom_wrap');
         const customNameInp = body.querySelector('#th_custom_name');
+        const saveCustomBtn = body.querySelector('#th_save_custom');
 
         const preview = () => {
           App.state.theme = App.clone(draft);
@@ -151,6 +159,11 @@
           App.state.theme = origTheme;
           App.save();
           App.state.theme = curPreview;
+        };
+
+        const updateNamePlaceholder = () => {
+          const nextName = getNextCustomThemeName(App.state.customThemes);
+          customNameInp.placeholder = `이름 비우면 "${nextName}"(으)로 자동 저장`;
         };
 
         const syncInputsFromDraft = () => {
@@ -172,6 +185,7 @@
 
         const refreshCustomList = () => {
           customWrap.innerHTML = renderCustomPresetCards(App.state.customThemes || [], draft.preset);
+          updateNamePlaceholder();
           customWrap.querySelectorAll('[data-custom-preset]').forEach(btn => {
             btn.addEventListener('click', () => {
               const found = (App.state.customThemes || []).find(t => t.id === btn.dataset.customPreset);
@@ -213,10 +227,9 @@
           });
         });
 
-        body.querySelector('#th_save_custom').addEventListener('click', () => {
-          const name = customNameInp.value.trim();
-          if (!name) return App.toast('저장할 테마 이름을 입력해 주세요.', true);
+        saveCustomBtn.addEventListener('click', () => {
           App.state.customThemes = App.state.customThemes || [];
+          const name = customNameInp.value.trim() || getNextCustomThemeName(App.state.customThemes);
           const existing = App.state.customThemes.find(t => t.name === name);
           if (existing) {
             if (!confirm(`"${name}" 커스텀 테마가 이미 있습니다. 현재 색상으로 덮어쓸까요?`)) return;
@@ -243,6 +256,13 @@
           refreshCustomList();
           syncInputsFromDraft();
           App.toast(`"${name}" 커스텀 테마를 저장했습니다.`);
+        });
+
+        customNameInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            saveCustomBtn.click();
+          }
         });
 
         COLOR_FIELDS.forEach(([key]) => {

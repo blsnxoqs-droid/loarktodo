@@ -312,7 +312,8 @@
     delete s.settings.goldLimitPerChar;
     delete s.settings.enforceGoldLimit;
     s.theme = Object.assign({}, def.theme, raw?.theme || {});
-    s.theme.colors = normalizeThemeColors(raw?.theme?.colors, def.theme.colors);
+    const presetFallback = App.THEME_PRESETS[s.theme.preset]?.colors || def.theme.colors;
+    s.theme.colors = normalizeThemeColors(raw?.theme?.colors, presetFallback);
     s.customThemes = Array.isArray(raw?.customThemes)
       ? raw.customThemes
           .filter(t => t && typeof t === 'object' && t.id && t.colors)
@@ -522,17 +523,17 @@
       raw.rest = Math.min(cell.restMax, (cell.rest || 0) + missed * cell.restGain);
       raw.checks = Array(cell.count).fill(0);
       raw.restConsumed = Array(cell.count).fill(0);
-      if (cell.showSubText && cell.clearSubTextOnReset) raw.subText = '';
+      if (cell.showSubText && cell.clearSubTextOnReset) delete raw.subText;
       return;
     }
     if (cell.type === 'counter') {
       if (cell.resetDelta !== 0) {
         const raw = App.ensureCellObj(board, rowObj.id, colObj.id);
         raw.value = App.clampCounter(cell.value + cell.resetDelta, cell.min, cell.max);
-        if (cell.showSubText && cell.clearSubTextOnReset) raw.subText = '';
+        if (cell.showSubText && cell.clearSubTextOnReset) delete raw.subText;
       } else if (board.cells[cell.key]) {
         board.cells[cell.key].value = cell.defaultVal;
-        if (cell.showSubText && cell.clearSubTextOnReset) board.cells[cell.key].subText = '';
+        if (cell.showSubText && cell.clearSubTextOnReset) delete board.cells[cell.key].subText;
       }
       return;
     }
@@ -540,7 +541,7 @@
     if (!raw) return;
     if (cell.type === 'checkbox') {
       raw.checks = Array(cell.count).fill(0);
-      if (cell.showSubText && cell.clearSubTextOnReset) raw.subText = '';
+      if (cell.showSubText && cell.clearSubTextOnReset) delete raw.subText;
     } else if (cell.type === 'text' && cell.clearOnReset) {
       raw.text = '';
     }
