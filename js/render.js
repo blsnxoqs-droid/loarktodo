@@ -61,7 +61,7 @@
   };
 
   function renderCharBadge(char, centered = false) {
-    const star = char.isGold ? `<span class="gold-star" title="골드 획득 캐릭터 (6회)">★</span>` : '';
+    const star = char.isGold ? `<span class="gold-star" title="주력 캐릭터 (6캐릭 표시)">★</span>` : '';
     const lvlHtml = char.itemLevel ? `<div class="char-sub">Lv.${App.esc(char.itemLevel)}</div>` : '';
     const cpHtml = char.combatPower ? `<div class="char-sub combat-power" title="전투력">⚔ ${App.esc(char.combatPower)}</div>` : '';
     const memoHtml = char.memo
@@ -178,7 +178,7 @@
       const cell = App.getResolvedCell(board, r, c);
       if (cell.type === 'checkbox' || cell.type === 'rest') {
         hasCheckable = true;
-        if (cell.checks.some(v => v === 0)) return false;
+        if (cell.checks.some(v => v === 0 || v === 2)) return false;
       }
     }
     return hasCheckable;
@@ -450,7 +450,10 @@
       if (!th) return;
 
       th.addEventListener('dragstart', e => {
-        if (e.target.closest('button, input, .row-resizer, .char-memo-tag')) { e.preventDefault(); return; }
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('button, input, .row-resizer, .char-memo-tag')) {
+          e.preventDefault();
+          return;
+        }
         e.stopPropagation();
         dragState = { kind: 'row', boardId, id: rowId };
         tr.classList.add('dragging');
@@ -494,7 +497,10 @@
       const colId = th.dataset.colId;
 
       th.addEventListener('dragstart', e => {
-        if (e.target.closest('button, input, .col-resizer, .char-memo-tag')) { e.preventDefault(); return; }
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('button, input, .col-resizer, .char-memo-tag')) {
+          e.preventDefault();
+          return;
+        }
         e.stopPropagation();
         dragState = { kind: 'col', boardId, id: colId };
         th.classList.add('dragging');

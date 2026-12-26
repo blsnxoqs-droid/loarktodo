@@ -930,12 +930,10 @@
     if (e.ctrlKey || e.metaKey) {
       if (kind === 'cell') {
         pasteCell(boardId, target.dataset.rowId, target.dataset.colId, e.shiftKey);
-        return;
-      }
-      if (kind === 'row' || kind === 'col') {
+      } else if (kind === 'row' || kind === 'col') {
         pasteAxis(boardId, kind, kind === 'row' ? target.dataset.rowId : target.dataset.colId, e.shiftKey);
-        return;
       }
+      return;
     }
 
     if (e.altKey) {
@@ -944,13 +942,11 @@
         const cbBtn = e.target.closest('.cb-btn');
         if (cbBtn) toggleCheckbox(boardId, rowId, colId, parseInt(cbBtn.dataset.idx, 10), 'skip');
         else toggleWholeCellChecks(boardId, rowId, colId, 3);
-        return;
-      }
-      if (kind === 'row' || kind === 'col') {
+      } else if (kind === 'row' || kind === 'col') {
         const id = kind === 'row' ? target.dataset.rowId : target.dataset.colId;
         bulkSetCheckboxes(boardId, kind, id, 'toggle-skip');
-        return;
       }
+      return;
     }
 
     if (kind === 'board') App.openBoardModal?.(boardId);

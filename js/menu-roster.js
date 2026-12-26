@@ -2,349 +2,488 @@
   'use strict';
 
   const App = window.App;
+  const API_BASE = 'https://developer-lostark.game.onstove.com';
 
-  function parseLvl(str) {
-    return parseFloat(String(str || '0').replace(/,/g, '')) || 0;
+  function parseLvl(val) {
+    return parseFloat(String(val || '0').replace(/,/g, '')) || 0;
   }
 
-  function getAuthHeader() {
-    const rawKey = (App.state.apiKey || '').trim();
-    if (!rawKey) throw new Error('로스트아크 API 키를 먼저 입력하고 저장해 주세요.');
-    return /^bearer\s+/i.test(rawKey) ? rawKey : `bearer ${rawKey}`;
+  function formatCombatPower(val) {
+    if (val === null || val === undefined || val === '') return '';
+    const s = String(val).trim();
+    if (!s || s === '0') return '';
+    if (s.includes(',')) return s;
+    const n = Number(s);
+    return Number.isFinite(n) ? n.toLocaleString('ko-KR') : s;
   }
 
-  async function fetchSiblings(charName) {
-    const res = await fetch(`https://developer-lostark.game.onstove.com/characters/${encodeURIComponent(charName.trim())}/siblings`, {
-      method: 'GET',
-      headers: { accept: 'application/json', authorization: getAuthHeader() }
+  async function fetchLostArk(path, apiKey) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: {
+        accept: 'application/json',
+        authorization: `bearer ${apiKey}`
+      }
     });
-    if (res.status === 401) throw new Error('API 키가 올바르지 않거나 만료되었습니다. (401)');
-    if (res.status === 429) throw new Error('API 호출 한도를 초과했습니다. 잠시 후 다시 시도하세요. (429)');
-    if (!res.ok) throw new Error(`API 요청 실패 (HTTP ${res.status})`);
-    const data = await res.json();
-    if (!Array.isArray(data) || !data.length) throw new Error('해당 캐릭터를 찾을 수 없습니다.');
-    return data;
+    if (res.status === 401) throw new Error('API 키가 올바르지 않습니다. (401)');
+    if (res.status === 429) throw new Error('API 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요. (429)');
+    if (!res.ok) throw new Error(`API 요청 실패 (${res.status})`);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   }
 
-  async function fetchProfile(charName) {
-    try {
-      const res = await fetch(`https://developer-lostark.game.onstove.com/armories/characters/${encodeURIComponent(charName.trim())}/profiles`, {
-        method: 'GET',
-        headers: { accept: 'application/json', authorization: getAuthHeader() }
+  function cleanupDeletedChar(charId) {
+    App.state.boards.forEach(b => {
+      if (b.type !== 'roster') return;
+      if (b.charMeta && b.charMeta[charId]) delete b.charMeta[charId];
+      if (!b.cells) return;
+      const prefix = `${charId}::`;
+      const suffix = `::${charId}`;
+      Object.keys(b.cells).forEach(k => {
+        if (k.startsWith(prefix) || k.endsWith(suffix)) delete b.cells[k];
       });
-      return res.ok ? await res.json() : null;
-    } catch { return null; }
-  }
-
-  async function fillCombatPowerBatch(charList) {
-    for (let i = 0; i < charList.length; i += 5) {
-      await Promise.all(charList.slice(i, i + 5).map(async (ch) => {
-        const prof = await fetchProfile(ch.name);
-        if (!prof) return;
-        if (prof.CombatPower !== undefined && prof.CombatPower !== null && prof.CombatPower !== '') {
-          ch.combatPower = String(prof.CombatPower);
-        }
-        if (prof.ItemAvgLevel) ch.itemLevel = prof.ItemAvgLevel;
-        if (prof.CharacterClassName) ch.className = prof.CharacterClassName;
-      }));
-    }
+    });
   }
 
   App.syncAllLevels = async () => {
-    if (!App.state.characters.length) return App.toast('등록된 캐릭터가 없습니다.', true);
-    if (!App.state.apiKey) { App.toast('API 키를 먼저 등록해 주세요.', true); App.openRosterModal(); return; }
+    const key = String(App.state.apiKey || '').trim();
+    if (!key) {
+      App.toast('먼저 [원정대 / API]에서 로스트아크 API 키를 입력해 주세요.', true);
+      App.openRosterModal?.();
+      return;
+    }
+
+    const targets = App.state.characters.filter(c => !c.hidden && c.name);
+    if (!targets.length) {
+      App.toast('동기화할 표시 캐릭터가 없습니다.', true);
+      return;
+    }
+
     const btn = document.getElementById('btn-sync-level');
-    if (btn) { btn.disabled = true; btn.textContent = '동기화 중...'; }
+    const origText = btn?.textContent || '↻ 레벨 동기화';
+    if (btn) btn.disabled = true;
+
+    let updated = 0;
+    let failed = 0;
+    let abortedMsg = '';
+
     try {
-      const checked = new Set();
-      const apiMap = new Map();
-      for (const ch of App.state.characters) {
-        if (checked.has(ch.name)) continue;
-        const siblings = await fetchSiblings(ch.name);
-        siblings.forEach(s => { checked.add(s.CharacterName); apiMap.set(s.CharacterName, s); });
-      }
-      let updated = 0;
-      const toProfile = [];
-      App.state.characters.forEach(ch => {
-        const info = apiMap.get(ch.name);
-        if (info) {
-          ch.className = info.CharacterClassName || ch.className;
-          ch.itemLevel = info.ItemAvgLevel || info.ItemMaxLevel || ch.itemLevel;
-          ch.server = info.ServerName || ch.server;
-          if (info.CombatPower !== undefined && info.CombatPower !== null) ch.combatPower = String(info.CombatPower);
-          else toProfile.push(ch);
+      for (let i = 0; i < targets.length; i++) {
+        const ch = targets[i];
+        if (btn) btn.textContent = `↻ 동기화 (${i + 1}/${targets.length})`;
+        try {
+          const data = await fetchLostArk(`/armories/characters/${encodeURIComponent(ch.name)}/profiles`, key);
+          if (!data || !data.CharacterName) {
+            failed++;
+            continue;
+          }
+          if (data.ItemAvgLevel || data.ItemMaxLevel) ch.itemLevel = data.ItemAvgLevel || data.ItemMaxLevel;
+          if (data.CharacterClassName) ch.className = data.CharacterClassName;
+          if (data.ServerName) ch.server = data.ServerName;
+          const cp = formatCombatPower(data.CombatPower);
+          if (cp) ch.combatPower = cp;
           updated++;
+        } catch (err) {
+          if (String(err.message).includes('401') || String(err.message).includes('429')) {
+            abortedMsg = err.message;
+            break;
+          }
+          failed++;
         }
-      });
-      if (toProfile.length) await fillCombatPowerBatch(toProfile);
-      App.save(); App.renderAll();
-      App.toast(`총 ${updated}명의 직업 · 아이템 레벨 · 전투력을 최신화했습니다.`);
-    } catch (err) {
-      App.toast(err.message || '동기화 중 오류가 발생했습니다.', true);
+      }
+
+      if (updated > 0) {
+        App.save();
+        App.renderAll();
+      }
+
+      if (abortedMsg) {
+        App.toast(`${abortedMsg}${updated ? ` (${updated}명 반영됨)` : ''}`, true);
+      } else if (failed > 0) {
+        App.toast(`동기화 완료: ${updated}명 갱신 · ${failed}명 조회 실패`);
+      } else {
+        App.toast(`${updated}명의 아이템 레벨 · 전투력을 최신화했습니다.`);
+      }
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '↻ 레벨 동기화'; }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
     }
   };
 
   App.openRosterModal = () => {
+    let editingId = null;
     let dragCharId = null;
-    const classOptions = Object.keys(App.state.classIcons).sort()
-      .map(n => `<option value="${App.esc(n)}"></option>`).join('');
 
-    const buildList = () => {
-      if (!App.state.characters.length) {
-        return `<div style="padding:14px;text-align:center;color:var(--text-muted);">등록된 캐릭터가 없습니다.</div>`;
-      }
-      return App.state.characters.map((ch, idx) => `
-        <div class="list-row" draggable="true" data-char-id="${App.esc(ch.id)}" style="cursor:grab;">
-          <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px;">
-            <span class="drag-handle" title="드래그하여 순서 변경">⋮⋮</span>
-            ${App.renderClassIcon(ch.className)}
-            <div>
-              <div style="font-weight:700;">${ch.isGold ? '<span class="gold-star">★</span> ' : ''}${App.esc(ch.name)}</div>
-              <div style="font-size:0.82em;color:var(--text-muted);">
-                ${App.esc(ch.server || '-')} · ${App.esc(ch.className)} · Lv.${App.esc(ch.itemLevel || '0')}${ch.combatPower ? ` · ⚔ ${App.esc(ch.combatPower)}` : ''}${ch.memo ? ` · 📝 ${App.esc(ch.memo)}` : ''}
-              </div>
-            </div>
-          </div>
-          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" data-rm="gold" data-idx="${idx}" title="★: 거래+귀속 / ☆: 전액 귀속 전환">${ch.isGold ? '★ 골드' : '☆ 귀속'}</button>
-            <button type="button" class="btn btn-sm" data-rm="hide" data-idx="${idx}">${ch.hidden ? '숨김됨' : '표시'}</button>
-            <button type="button" class="btn btn-sm btn-icon" data-rm="edit" data-idx="${idx}" title="수정">✎</button>
-            <button type="button" class="btn btn-sm btn-danger btn-icon" data-rm="del" data-idx="${idx}" title="삭제">✕</button>
-          </div>
-        </div>
-      `).join('');
+    const classOptions = (selected = '') => {
+      const names = App.DEFAULT_CLASSES.map(([n]) => n);
+      if (selected && !names.includes(selected)) names.unshift(selected);
+      return names.map(n => `<option value="${App.esc(n)}" ${n === selected ? 'selected' : ''}>${App.esc(n)}</option>`).join('');
     };
 
     const bodyHtml = `
-      <div class="field">
-        <label>로스트아크 Open API 키 (외부 전송 없이 본인 브라우저 localStorage에만 저장)</label>
+      <div class="hint">
+        <b>★ 별표</b>는 주력 6캐릭 구분용 표시입니다. 드래그(<b>⋮⋮</b>)로 순서를 바꾸면 모든 원정대 연동 표에 즉시 반영됩니다.
+      </div>
+
+      <div class="sub-box">
         <div class="field-row">
-          <div class="field" style="flex:3;">
-            <input type="password" class="input" id="rm_key" value="${App.esc(App.state.apiKey || '')}" placeholder="developer-lostark.game.onstove.com JWT 키" />
+          <div class="field" style="flex:2;min-width:220px;">
+            <label>로스트아크 Open API 키 (JWT)</label>
+            <div style="display:flex;gap:6px;">
+              <input type="password" class="input" id="rs_api_key" value="${App.esc(App.state.apiKey || '')}" placeholder="developer-lostark.game.onstove.com 발급 키 입력" />
+              <button type="button" class="btn btn-sm" id="rs_toggle_key">보기</button>
+              <button type="button" class="btn btn-sm btn-primary" id="rs_save_key">저장</button>
+            </div>
           </div>
-          <button type="button" class="btn" id="rm_toggle_key">보기</button>
-          <button type="button" class="btn btn-primary" id="rm_save_key">키 저장</button>
+        </div>
+        <div class="field-row">
+          <div class="field" style="flex:2;min-width:180px;">
+            <label>대표 캐릭터명으로 원정대 일괄 불러오기</label>
+            <div style="display:flex;gap:6px;">
+              <input class="input" id="rs_rep_name" placeholder="예: 아크라시아전사" />
+              <button type="button" class="btn btn-primary" id="rs_fetch_siblings">원정대 불러오기</button>
+            </div>
+          </div>
+          <div class="field" style="flex:1;min-width:160px;align-self:flex-end;">
+            <label class="check-label" style="padding-bottom:6px;">
+              <input type="checkbox" id="rs_replace_all" />
+              기존 캐릭터 목록 덮어쓰기
+            </label>
+          </div>
         </div>
       </div>
 
       <div class="sub-box">
-        <label style="font-weight:700;font-size:0.86em;color:var(--text-muted);">원정대 캐릭터 불러오기 & 동기화 (Open API · 전투력 포함)</label>
+        <div style="font-weight:700;font-size:0.88em;color:var(--text-muted);">캐릭터 수동 추가</div>
         <div class="field-row">
-          <div class="field" style="flex:2;"><input class="input" id="rm_search" placeholder="대표 캐릭터명 입력" /></div>
-          <button type="button" class="btn btn-primary" id="rm_fetch">원정대 불러오기</button>
-          <button type="button" class="btn" id="rm_sync">↻ 레벨·전투력 동기화</button>
-        </div>
-        <div id="rm_res"></div>
-      </div>
-
-      <div class="field" style="padding:10px;border:1px solid var(--border-color);border-radius:8px;">
-        <label>수동 캐릭터 추가</label>
-        <div class="field-row">
-          <div class="field"><input class="input" id="rm_add_name" placeholder="캐릭터명" /></div>
-          <div class="field"><input class="input" id="rm_add_srv" placeholder="서버명 (선택)" /></div>
-          <div class="field">
-            <input class="input" id="rm_add_cls" list="rm_cls_list" placeholder="직업명" />
-            <datalist id="rm_cls_list">${classOptions}</datalist>
-          </div>
-          <div class="field" style="max-width:100px;"><input class="input" id="rm_add_lvl" placeholder="1,660.00" /></div>
-          <div class="field" style="max-width:100px;"><input class="input" id="rm_add_cp" placeholder="전투력" /></div>
-          <button type="button" class="btn btn-primary" id="rm_add_btn">+ 추가</button>
+          <div class="field" style="min-width:120px;"><label>캐릭터명</label><input class="input" id="rs_add_name" placeholder="닉네임" /></div>
+          <div class="field" style="min-width:110px;"><label>직업</label><select class="select" id="rs_add_cls">${classOptions('슬레이어')}</select></div>
+          <div class="field" style="max-width:110px;"><label>아이템 레벨</label><input class="input" id="rs_add_lvl" placeholder="1,680.00" /></div>
+          <div class="field" style="max-width:110px;"><label>전투력</label><input class="input" id="rs_add_cp" placeholder="선택" /></div>
+          <div class="field" style="max-width:105px;"><label>서버</label><input class="input" id="rs_add_srv" placeholder="루페온" /></div>
+          <button type="button" class="btn btn-primary" id="rs_add_btn">+ 추가</button>
         </div>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <label class="check-label">
-          <input type="checkbox" id="rm_srv_filter" ${App.state.settings.showServerFilter ? 'checked' : ''} />
-          상단에 서버별 필터 바 표시 (평소에는 숨김)
-        </label>
-        <button type="button" class="btn btn-sm" id="rm_sort_lvl">아이템 레벨순 정렬</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-weight:700;" id="rs_count_label"></span>
+          <label class="check-label" style="font-size:0.88em;">
+            <input type="checkbox" id="rs_srv_filter" ${App.state.settings.showServerFilter ? 'checked' : ''} />
+            상단에 서버 필터 바 표시
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="rs_sort_lvl">레벨순 정렬</button>
+          <button type="button" class="btn btn-sm" id="rs_top6_star">상위 6명 ★ 지정</button>
+        </div>
       </div>
 
-      <div class="field">
-        <label id="rm_count_label">등록된 원정대 (${App.state.characters.length}명 · 드래그로 순서 이동 · ★ 6캐릭 지정, ☆는 전액 귀속 골드)</label>
-        <div class="list-box" id="rm_list">${buildList()}</div>
-      </div>
+      <div class="list-box" id="rs_list"></div>
     `;
 
     App.openModal({
-      title: '원정대 & 로스트아크 API 관리',
+      title: '원정대 / API 관리',
       large: true,
       bodyHtml,
       footerHtml: `<button class="btn btn-primary" data-action="close-modal">닫기</button>`,
       onMount: (body) => {
-        const keyInput = body.querySelector('#rm_key');
-        const listEl = body.querySelector('#rm_list');
-        const countEl = body.querySelector('#rm_count_label');
-        const resEl = body.querySelector('#rm_res');
+        const listEl = body.querySelector('#rs_list');
+        const countEl = body.querySelector('#rs_count_label');
+        const keyInp = body.querySelector('#rs_api_key');
 
-        const refresh = () => {
-          listEl.innerHTML = buildList();
-          countEl.textContent = `등록된 원정대 (${App.state.characters.length}명 · 드래그로 순서 이동 · ★ 6캐릭 지정, ☆는 전액 귀속 골드)`;
-          App.save(); App.renderAll();
+        const renderList = () => {
+          const chars = App.state.characters;
+          const starCnt = chars.filter(c => c.isGold && !c.hidden).length;
+          const visibleCnt = chars.filter(c => !c.hidden).length;
+          countEl.textContent = `캐릭터 ${visibleCnt}/${chars.length}명 · ★ ${starCnt}명`;
+
+          if (!chars.length) {
+            listEl.innerHTML = `<div style="text-align:center;padding:18px;color:var(--text-muted);">등록된 캐릭터가 없습니다. API로 불러오거나 수동으로 추가해 주세요.</div>`;
+            return;
+          }
+
+          listEl.innerHTML = chars.map(c => {
+            if (editingId === c.id) {
+              return `
+                <div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+                  <div class="field-row">
+                    <div class="field" style="min-width:120px;"><label>이름</label><input class="input" data-ed-name value="${App.esc(c.name)}" /></div>
+                    <div class="field" style="min-width:110px;"><label>직업</label><select class="select" data-ed-cls>${classOptions(c.className)}</select></div>
+                    <div class="field" style="max-width:110px;"><label>레벨</label><input class="input" data-ed-lvl value="${App.esc(c.itemLevel || '')}" /></div>
+                    <div class="field" style="max-width:110px;"><label>전투력</label><input class="input" data-ed-cp value="${App.esc(c.combatPower || '')}" /></div>
+                    <div class="field" style="max-width:105px;"><label>서버</label><input class="input" data-ed-srv value="${App.esc(c.server || '')}" /></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field"><label>캐릭터 메모</label><input class="input" data-ed-memo value="${App.esc(c.memo || '')}" placeholder="예: 고정팟 목 9시" /></div>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" class="btn btn-sm" data-rs-cancel>취소</button>
+                      <button type="button" class="btn btn-sm btn-primary" data-rs-save-edit="${App.esc(c.id)}">저장</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+
+            const cpPart = c.combatPower ? ` · <span class="combat-power">⚔ ${App.esc(c.combatPower)}</span>` : '';
+            const memoPart = c.memo ? ` · 📝 ${App.esc(c.memo)}` : '';
+            return `
+              <div class="list-row" draggable="true" data-char-row="${App.esc(c.id)}" style="${c.hidden ? 'opacity:0.5;' : ''}">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                  <span class="drag-handle" title="드래그하여 순서 이동">⋮⋮</span>
+                  <button type="button" class="btn btn-sm btn-icon" data-rs-star="${App.esc(c.id)}" title="주력 캐릭터(★) 토글" style="${c.isGold ? 'color:var(--gold-color);border-color:var(--gold-color);' : 'color:var(--text-muted);'}">${c.isGold ? '★' : '☆'}</button>
+                  ${App.renderClassIcon(c.className)}
+                  <div style="min-width:0;">
+                    <div style="font-weight:700;">${App.esc(c.name)} <span style="font-weight:500;color:var(--text-muted);font-size:0.86em;">${App.esc(c.className)} · ${App.esc(c.server || '미지정')}</span></div>
+                    <div style="font-size:0.82em;color:var(--text-muted);">Lv.${App.esc(c.itemLevel || '0')}${cpPart}${memoPart}</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <button type="button" class="btn btn-sm" data-rs-edit="${App.esc(c.id)}">수정</button>
+                  <button type="button" class="btn btn-sm ${c.hidden ? 'btn-active' : ''}" data-rs-hide="${App.esc(c.id)}">${c.hidden ? '표시' : '숨김'}</button>
+                  <button type="button" class="btn btn-sm btn-danger" data-rs-del="${App.esc(c.id)}">삭제</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          bindRowEvents();
         };
 
-        // 원정대 목록 드래그 앤 드롭 (이벤트 위임)
-        listEl.addEventListener('dragstart', e => {
-          const row = e.target.closest('.list-row[data-char-id]');
-          if (!row || e.target.closest('button')) { e.preventDefault(); return; }
-          dragCharId = row.dataset.charId;
-          row.classList.add('dragging');
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', dragCharId);
-        });
-        listEl.addEventListener('dragend', () => {
-          dragCharId = null;
-          listEl.querySelectorAll('.dragging, .drop-row-before, .drop-row-after')
-            .forEach(el => el.classList.remove('dragging', 'drop-row-before', 'drop-row-after'));
-        });
-        listEl.addEventListener('dragover', e => {
-          const row = e.target.closest('.list-row[data-char-id]');
-          if (!row || !dragCharId || row.dataset.charId === dragCharId) return;
-          e.preventDefault();
-          listEl.querySelectorAll('.drop-row-before, .drop-row-after').forEach(el => {
-            if (el !== row) el.classList.remove('drop-row-before', 'drop-row-after');
+        const bindRowEvents = () => {
+          listEl.querySelectorAll('[data-rs-star]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const ch = App.state.characters.find(x => x.id === btn.dataset.rsStar);
+              if (!ch) return;
+              ch.isGold = !ch.isGold;
+              App.save(); App.renderAll(); renderList();
+            });
           });
-          const rect = row.getBoundingClientRect();
-          const after = e.clientY > rect.top + rect.height / 2;
-          row.classList.toggle('drop-row-before', !after);
-          row.classList.toggle('drop-row-after', after);
+
+          listEl.querySelectorAll('[data-rs-hide]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const ch = App.state.characters.find(x => x.id === btn.dataset.rsHide);
+              if (!ch) return;
+              ch.hidden = !ch.hidden;
+              App.save(); App.renderAll(); renderList();
+            });
+          });
+
+          listEl.querySelectorAll('[data-rs-edit]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              editingId = btn.dataset.rsEdit;
+              renderList();
+            });
+          });
+
+          listEl.querySelector('[data-rs-cancel]')?.addEventListener('click', () => {
+            editingId = null;
+            renderList();
+          });
+
+          listEl.querySelector('[data-rs-save-edit]')?.addEventListener('click', (e) => {
+            const id = e.currentTarget.dataset.rsSaveEdit;
+            const ch = App.state.characters.find(x => x.id === id);
+            if (!ch) return;
+            const row = e.currentTarget.closest('.list-row');
+            const name = row.querySelector('[data-ed-name]').value.trim();
+            if (!name) return App.toast('캐릭터 이름을 입력해 주세요.', true);
+            ch.name = name;
+            ch.className = row.querySelector('[data-ed-cls]').value;
+            ch.itemLevel = row.querySelector('[data-ed-lvl]').value.trim();
+            ch.combatPower = formatCombatPower(row.querySelector('[data-ed-cp]').value.trim());
+            ch.server = row.querySelector('[data-ed-srv]').value.trim();
+            ch.memo = row.querySelector('[data-ed-memo]').value.trim();
+            editingId = null;
+            App.save(); App.renderAll(); renderList();
+          });
+
+          listEl.querySelectorAll('[data-rs-del]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.rsDel;
+              const ch = App.state.characters.find(x => x.id === id);
+              if (!ch || !confirm(`"${ch.name}" 캐릭터를 원정대 목록에서 삭제하시겠습니까?`)) return;
+              App.state.characters = App.state.characters.filter(x => x.id !== id);
+              cleanupDeletedChar(id);
+              if (editingId === id) editingId = null;
+              App.save(); App.renderAll(); renderList();
+            });
+          });
+
+          listEl.querySelectorAll('[data-char-row]').forEach(row => {
+            const id = row.dataset.charRow;
+            row.addEventListener('dragstart', e => {
+              if (e.target.closest('button, input, select')) { e.preventDefault(); return; }
+              dragCharId = id;
+              row.classList.add('dragging');
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', id);
+            });
+            row.addEventListener('dragend', () => {
+              dragCharId = null;
+              listEl.querySelectorAll('.dragging, .drop-row-before, .drop-row-after')
+                .forEach(el => el.classList.remove('dragging', 'drop-row-before', 'drop-row-after'));
+            });
+            row.addEventListener('dragover', e => {
+              if (!dragCharId || dragCharId === id) return;
+              e.preventDefault();
+              listEl.querySelectorAll('.drop-row-before, .drop-row-after').forEach(el => {
+                if (el !== row) el.classList.remove('drop-row-before', 'drop-row-after');
+              });
+              const rect = row.getBoundingClientRect();
+              const after = e.clientY > rect.top + rect.height / 2;
+              row.classList.toggle('drop-row-before', !after);
+              row.classList.toggle('drop-row-after', after);
+            });
+            row.addEventListener('dragleave', () => row.classList.remove('drop-row-before', 'drop-row-after'));
+            row.addEventListener('drop', e => {
+              if (!dragCharId || dragCharId === id) return;
+              e.preventDefault();
+              const rect = row.getBoundingClientRect();
+              const after = e.clientY > rect.top + rect.height / 2;
+              if (App.moveItemById(App.state.characters, dragCharId, id, after)) {
+                App.save(); App.renderAll(); renderList();
+              }
+            });
+          });
+        };
+
+        body.querySelector('#rs_toggle_key').addEventListener('click', (e) => {
+          const isPwd = keyInp.type === 'password';
+          keyInp.type = isPwd ? 'text' : 'password';
+          e.currentTarget.textContent = isPwd ? '숨김' : '보기';
         });
-        listEl.addEventListener('drop', e => {
-          const row = e.target.closest('.list-row[data-char-id]');
-          if (!row || !dragCharId || row.dataset.charId === dragCharId) return;
-          e.preventDefault();
-          const rect = row.getBoundingClientRect();
-          const after = e.clientY > rect.top + rect.height / 2;
-          if (App.moveItemById(App.state.characters, dragCharId, row.dataset.charId, after)) {
-            refresh();
+
+        body.querySelector('#rs_save_key').addEventListener('click', () => {
+          App.state.apiKey = keyInp.value.trim();
+          App.save();
+          App.toast('API 키를 저장했습니다.');
+        });
+
+        body.querySelector('#rs_fetch_siblings').addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          const key = keyInp.value.trim();
+          const rep = body.querySelector('#rs_rep_name').value.trim();
+          if (!key) return App.toast('먼저 로스트아크 API 키를 입력해 주세요.', true);
+          if (!rep) return App.toast('대표 캐릭터명을 입력해 주세요.', true);
+
+          App.state.apiKey = key;
+          btn.disabled = true;
+          btn.textContent = '불러오는 중...';
+
+          try {
+            const list = await fetchLostArk(`/characters/${encodeURIComponent(rep)}/siblings`, key);
+            if (!Array.isArray(list) || !list.length) {
+              throw new Error('원정대 캐릭터를 찾을 수 없습니다.');
+            }
+            list.sort((a, b) => parseLvl(b.ItemAvgLevel || b.ItemMaxLevel) - parseLvl(a.ItemAvgLevel || a.ItemMaxLevel));
+
+            const replaceAll = body.querySelector('#rs_replace_all').checked;
+            if (replaceAll) {
+              const oldMap = new Map(App.state.characters.map(c => [c.name, c]));
+              const nextChars = list.map((item, idx) => {
+                const prev = oldMap.get(item.CharacterName);
+                return {
+                  id: prev?.id || App.uid('ch'),
+                  name: item.CharacterName,
+                  className: item.CharacterClassName || prev?.className || '',
+                  itemLevel: item.ItemAvgLevel || item.ItemMaxLevel || '',
+                  combatPower: prev?.combatPower || '',
+                  server: item.ServerName || prev?.server || '',
+                  isGold: prev ? !!prev.isGold : idx < 6,
+                  hidden: prev ? !!prev.hidden : false,
+                  memo: prev?.memo || ''
+                };
+              });
+              const keepIds = new Set(nextChars.map(c => c.id));
+              App.state.characters.forEach(c => { if (!keepIds.has(c.id)) cleanupDeletedChar(c.id); });
+              App.state.characters = nextChars;
+              App.save(); App.renderAll(); renderList();
+              App.toast(`원정대 ${nextChars.length}명을 불러왔습니다.`);
+            } else {
+              let added = 0;
+              let updated = 0;
+              let starCount = App.state.characters.filter(c => c.isGold && !c.hidden).length;
+              list.forEach(item => {
+                const existing = App.state.characters.find(c => c.name === item.CharacterName);
+                if (existing) {
+                  existing.className = item.CharacterClassName || existing.className;
+                  existing.itemLevel = item.ItemAvgLevel || item.ItemMaxLevel || existing.itemLevel;
+                  existing.server = item.ServerName || existing.server;
+                  updated++;
+                } else {
+                  const giveStar = starCount < 6;
+                  if (giveStar) starCount++;
+                  App.state.characters.push({
+                    id: App.uid('ch'),
+                    name: item.CharacterName,
+                    className: item.CharacterClassName || '',
+                    itemLevel: item.ItemAvgLevel || item.ItemMaxLevel || '',
+                    combatPower: '',
+                    server: item.ServerName || '',
+                    isGold: giveStar,
+                    hidden: false,
+                    memo: ''
+                  });
+                  added++;
+                }
+              });
+              App.save(); App.renderAll(); renderList();
+              App.toast(`원정대 반영 완료 (${added}명 추가 · ${updated}명 갱신)`);
+            }
+          } catch (err) {
+            App.toast(err.message || '원정대 불러오기에 실패했습니다.', true);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '원정대 불러오기';
           }
         });
 
-        body.querySelector('#rm_toggle_key').addEventListener('click', e => {
-          keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
-          e.target.textContent = keyInput.type === 'password' ? '보기' : '숨김';
+        body.querySelector('#rs_add_btn').addEventListener('click', () => {
+          const name = body.querySelector('#rs_add_name').value.trim();
+          if (!name) return App.toast('캐릭터명을 입력해 주세요.', true);
+          const className = body.querySelector('#rs_add_cls').value;
+          const itemLevel = body.querySelector('#rs_add_lvl').value.trim();
+          const combatPower = formatCombatPower(body.querySelector('#rs_add_cp').value.trim());
+          const server = body.querySelector('#rs_add_srv').value.trim();
+          const curStars = App.state.characters.filter(c => c.isGold && !c.hidden).length;
+
+          App.state.characters.push({
+            id: App.uid('ch'), name, className, itemLevel, combatPower, server,
+            isGold: curStars < 6, hidden: false, memo: ''
+          });
+          body.querySelector('#rs_add_name').value = '';
+          body.querySelector('#rs_add_lvl').value = '';
+          body.querySelector('#rs_add_cp').value = '';
+          App.save(); App.renderAll(); renderList();
+          App.toast(`"${name}" 캐릭터를 추가했습니다.`);
         });
-        body.querySelector('#rm_save_key').addEventListener('click', () => {
-          App.state.apiKey = keyInput.value.trim(); App.save();
-          App.toast('API 키를 브라우저에 저장했습니다.');
-        });
-        body.querySelector('#rm_sync').addEventListener('click', async () => {
-          App.state.apiKey = keyInput.value.trim(); App.save();
-          await App.syncAllLevels(); refresh();
-        });
-        body.querySelector('#rm_srv_filter').addEventListener('change', e => {
+
+        body.querySelector('#rs_srv_filter').addEventListener('change', (e) => {
           App.state.settings.showServerFilter = e.target.checked;
           if (!e.target.checked) App.state.settings.selectedServer = 'ALL';
           App.save(); App.renderAll();
         });
 
-        body.querySelector('#rm_fetch').addEventListener('click', async () => {
-          App.state.apiKey = keyInput.value.trim(); App.save();
-          const name = body.querySelector('#rm_search').value.trim();
-          if (!name) return App.toast('대표 캐릭터명을 입력해 주세요.', true);
-          resEl.innerHTML = `<div style="color:var(--text-muted);">불러오는 중...</div>`;
-          try {
-            const list = await fetchSiblings(name);
-            list.sort((a, b) => parseLvl(b.ItemAvgLevel) - parseLvl(a.ItemAvgLevel));
-            resEl.innerHTML = `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                <span style="font-weight:700;">총 ${list.length}명 검색됨</span>
-                <div style="display:flex;gap:8px;align-items:center;">
-                  <label class="check-label" style="font-size:0.85em;"><input type="checkbox" id="rm_auto_gold" checked /> 상위 6캐릭 ★ 골드</label>
-                  <button type="button" class="btn btn-sm btn-primary" id="rm_import_sel">선택 추가/갱신</button>
-                </div>
-              </div>
-              <div style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
-                ${list.map((c, i) => `
-                  <label class="list-row" style="padding:5px 8px;cursor:pointer;">
-                    <span style="display:flex;align-items:center;gap:8px;">
-                      <input type="checkbox" class="rm-imp" data-i="${i}" checked />
-                      <b>${App.esc(c.CharacterName)}</b>
-                      <span style="color:var(--text-muted);font-size:0.85em;">${App.esc(c.ServerName)} · ${App.esc(c.CharacterClassName)} · Lv.${App.esc(c.ItemAvgLevel)}</span>
-                    </span>
-                  </label>
-                `).join('')}
-              </div>
-            `;
-            resEl.querySelector('#rm_import_sel').addEventListener('click', async e => {
-              e.target.disabled = true; e.target.textContent = '전투력 조회 중...';
-              const autoGold = resEl.querySelector('#rm_auto_gold').checked;
-              const idxs = [...resEl.querySelectorAll('.rm-imp:checked')].map(el => parseInt(el.dataset.i, 10));
-              let added = 0, updated = 0;
-              const imported = [];
-              idxs.forEach((i, ord) => {
-                const src = list[i];
-                const ex = App.state.characters.find(x => x.name === src.CharacterName);
-                if (ex) {
-                  ex.className = src.CharacterClassName; ex.itemLevel = src.ItemAvgLevel; ex.server = src.ServerName;
-                  imported.push(ex); updated++;
-                } else {
-                  const created = {
-                    id: App.uid('ch'), name: src.CharacterName, className: src.CharacterClassName,
-                    itemLevel: src.ItemAvgLevel, combatPower: '', server: src.ServerName,
-                    isGold: autoGold && ord < 6, hidden: false, memo: ''
-                  };
-                  App.state.characters.push(created); imported.push(created); added++;
-                }
-              });
-              await fillCombatPowerBatch(imported);
-              refresh(); resEl.innerHTML = '';
-              App.toast(`추가 ${added}명, 정보 갱신 ${updated}명 (전투력 반영 완료)!`);
-            });
-          } catch (err) {
-            resEl.innerHTML = `<div style="color:var(--danger);">${App.esc(err.message)}</div>`;
-          }
-        });
-
-        body.querySelector('#rm_add_btn').addEventListener('click', () => {
-          const name = body.querySelector('#rm_add_name').value.trim();
-          if (!name) return App.toast('캐릭터명을 입력해 주세요.', true);
-          App.state.characters.push({
-            id: App.uid('ch'), name,
-            server: body.querySelector('#rm_add_srv').value.trim(),
-            className: body.querySelector('#rm_add_cls').value.trim() || '모험가',
-            itemLevel: body.querySelector('#rm_add_lvl').value.trim() || '1,640.00',
-            combatPower: body.querySelector('#rm_add_cp').value.trim(),
-            isGold: App.state.characters.filter(c => c.isGold).length < 6, hidden: false, memo: ''
-          });
-          body.querySelector('#rm_add_name').value = '';
-          body.querySelector('#rm_add_cp').value = '';
-          refresh();
-        });
-
-        body.querySelector('#rm_sort_lvl').addEventListener('click', () => {
+        body.querySelector('#rs_sort_lvl').addEventListener('click', () => {
           App.state.characters.sort((a, b) => parseLvl(b.itemLevel) - parseLvl(a.itemLevel));
-          refresh();
+          App.save(); App.renderAll(); renderList();
+          App.toast('아이템 레벨 높은 순으로 정렬했습니다.');
         });
 
-        listEl.addEventListener('click', e => {
-          const btn = e.target.closest('button[data-rm]');
-          if (!btn) return;
-          const act = btn.dataset.rm;
-          const idx = parseInt(btn.dataset.idx, 10);
-          const ch = App.state.characters[idx];
-          if (!ch) return;
-
-          if (act === 'gold') { ch.isGold = !ch.isGold; refresh(); }
-          else if (act === 'hide') { ch.hidden = !ch.hidden; refresh(); }
-          else if (act === 'del') {
-            if (!confirm(`"${ch.name}" 캐릭터를 삭제하시겠습니까?`)) return;
-            App.state.characters.splice(idx, 1); refresh();
-          } else if (act === 'edit') {
-            const n = prompt('캐릭터명:', ch.name); if (n === null) return;
-            const s = prompt('서버명:', ch.server || ''); if (s === null) return;
-            const c = prompt('직업명:', ch.className); if (c === null) return;
-            const l = prompt('아이템 레벨:', ch.itemLevel); if (l === null) return;
-            const cp = prompt('전투력:', ch.combatPower || ''); if (cp === null) return;
-            const m = prompt('캐릭터 메모:', ch.memo || ''); if (m === null) return;
-            ch.name = n.trim() || ch.name; ch.server = s.trim(); ch.className = c.trim() || ch.className;
-            ch.itemLevel = l.trim(); ch.combatPower = cp.trim(); ch.memo = m.trim();
-            refresh();
-          }
+        body.querySelector('#rs_top6_star').addEventListener('click', () => {
+          let cnt = 0;
+          App.state.characters.forEach(c => {
+            if (!c.hidden && cnt < 6) { c.isGold = true; cnt++; }
+            else c.isGold = false;
+          });
+          App.save(); App.renderAll(); renderList();
+          App.toast('표시 중인 상위 6명을 ★ 주력 캐릭터로 지정했습니다.');
         });
+
+        renderList();
       }
     });
   };
-})();
+})(); // menu-roster.js 끝

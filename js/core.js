@@ -6,6 +6,7 @@
   App.STORAGE_KEY = 'loark_custom_todo_v2';
   const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
   App.WEEKDAYS_KO = ['일', '월', '화', '수', '목', '금', '토'];
+  let modalOnClose = null;
 
   App.QUICK_COLORS = [
     '#ef4444', '#f97316', '#f59e0b', '#22c55e', '#10b981',
@@ -15,27 +16,27 @@
   App.THEME_PRESETS = {
     slateDark: {
       name: '미드나잇 슬레이트', isLight: false,
-      colors: { bgMain: '#0e1117', bgCard: '#161b22', bgElevated: '#1d2430', textMain: '#e6edf3', textMuted: '#8b949e', border: '#2b3340', accent: '#60a5fa', checkDone: '#34d399', checkMid: '#fbbf24', gold: '#facc15', boundGold: '#c084fc' }
+      colors: { bgMain: '#0e1117', bgCard: '#161b22', bgElevated: '#1d2430', textMain: '#e6edf3', textMuted: '#8b949e', border: '#2b3340', accent: '#60a5fa', checkDone: '#34d399', gold: '#facc15' }
     },
     plumDark: {
       name: '벨벳 로즈다크', isLight: false,
-      colors: { bgMain: '#141218', bgCard: '#1c1922', bgElevated: '#25212d', textMain: '#f2edf7', textMuted: '#9e95ad', border: '#342e40', accent: '#c084fc', checkDone: '#4ade80', checkMid: '#fb923c', gold: '#fcd34d', boundGold: '#f0abfc' }
+      colors: { bgMain: '#141218', bgCard: '#1c1922', bgElevated: '#25212d', textMain: '#f2edf7', textMuted: '#9e95ad', border: '#342e40', accent: '#c084fc', checkDone: '#4ade80', gold: '#fcd34d' }
     },
     espressoDark: {
       name: '모카 골드', isLight: false,
-      colors: { bgMain: '#141210', bgCard: '#1d1a17', bgElevated: '#26221e', textMain: '#f3ede6', textMuted: '#a69c91', border: '#36302a', accent: '#e2a856', checkDone: '#6ee7b7', checkMid: '#f59e0b', gold: '#fbbf24', boundGold: '#d8b4fe' }
+      colors: { bgMain: '#141210', bgCard: '#1d1a17', bgElevated: '#26221e', textMain: '#f3ede6', textMuted: '#a69c91', border: '#36302a', accent: '#e2a856', checkDone: '#6ee7b7', gold: '#fbbf24' }
     },
     cloudLight: {
       name: '클라우드 화이트', isLight: true,
-      colors: { bgMain: '#f5f7fa', bgCard: '#ffffff', bgElevated: '#f9fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#e2e8f0', accent: '#3b82f6', checkDone: '#10b981', checkMid: '#f59e0b', gold: '#d97706', boundGold: '#9333ea' }
+      colors: { bgMain: '#f5f7fa', bgCard: '#ffffff', bgElevated: '#f9fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#e2e8f0', accent: '#3b82f6', checkDone: '#10b981', gold: '#d97706' }
     },
     blossomLight: {
       name: '피치 블라썸', isLight: true,
-      colors: { bgMain: '#fdf8f8', bgCard: '#ffffff', bgElevated: '#faf2f3', textMain: '#33252a', textMuted: '#8a7279', border: '#eedde0', accent: '#e86f88', checkDone: '#22c55e', checkMid: '#f59e0b', gold: '#d97706', boundGold: '#a855f7' }
+      colors: { bgMain: '#fdf8f8', bgCard: '#ffffff', bgElevated: '#faf2f3', textMain: '#33252a', textMuted: '#8a7279', border: '#eedde0', accent: '#e86f88', checkDone: '#22c55e', gold: '#d97706' }
     },
     sageLight: {
       name: '세이지 크림', isLight: true,
-      colors: { bgMain: '#f4f7f4', bgCard: '#ffffff', bgElevated: '#edf3ee', textMain: '#1f2e26', textMuted: '#637a6d', border: '#d6e3da', accent: '#2e9e73', checkDone: '#16a34a', checkMid: '#e59217', gold: '#ca8a04', boundGold: '#8b5cf6' }
+      colors: { bgMain: '#f4f7f4', bgCard: '#ffffff', bgElevated: '#edf3ee', textMain: '#1f2e26', textMuted: '#637a6d', border: '#d6e3da', accent: '#2e9e73', checkDone: '#16a34a', gold: '#ca8a04' }
     }
   };
 
@@ -214,6 +215,20 @@
     delete cfg.bonusChecks;
   }
 
+  function normalizeDivider(obj, wKey = 'dividerWidth', cKey = 'dividerColor') {
+    if (!obj || typeof obj !== 'object') return;
+    if (obj[wKey] !== undefined) {
+      const w = Math.max(0, Math.min(16, parseInt(obj[wKey], 10) || 0));
+      if (w > 0) obj[wKey] = w;
+      else delete obj[wKey];
+    }
+    if (obj[cKey] !== undefined) {
+      const col = String(obj[cKey] || '').trim();
+      if (col) obj[cKey] = col;
+      else delete obj[cKey];
+    }
+  }
+
   /* State Management */
   App.createDefaultState = () => {
     const now = Date.now();
@@ -290,6 +305,8 @@
     delete s.settings.enforceGoldLimit;
     s.theme = Object.assign({}, def.theme, raw?.theme || {});
     s.theme.colors = Object.assign({}, def.theme.colors, raw?.theme?.colors || {});
+    delete s.theme.colors.checkMid;
+    delete s.theme.colors.boundGold;
     if (!Array.isArray(s.cycles) || !s.cycles.length) s.cycles = def.cycles;
     if (!s.classIcons || typeof s.classIcons !== 'object') s.classIcons = def.classIcons;
     if (!Array.isArray(s.customIcons)) s.customIcons = [];
@@ -305,13 +322,20 @@
       delete b.widthMode;
       delete b.showGoldSummary;
       if (b.cellColor === undefined) b.cellColor = '';
+      normalizeDivider(b, 'headerRowDividerWidth', 'headerRowDividerColor');
+      normalizeDivider(b, 'headerColDividerWidth', 'headerColDividerColor');
+      Object.values(b.charMeta).forEach(m => normalizeDivider(m));
       b.rows.forEach(r => {
-        if (r && 'goldTag' in r) delete r.goldTag;
-        cleanupLegacyCellCfg(r?.defaultCell);
+        if (!r) return;
+        if ('goldTag' in r) delete r.goldTag;
+        normalizeDivider(r);
+        cleanupLegacyCellCfg(r.defaultCell);
       });
       b.cols.forEach(c => {
-        if (c && 'goldTag' in c) delete c.goldTag;
-        cleanupLegacyCellCfg(c?.defaultCell);
+        if (!c) return;
+        if ('goldTag' in c) delete c.goldTag;
+        normalizeDivider(c);
+        cleanupLegacyCellCfg(c.defaultCell);
       });
       Object.values(b.cells).forEach(cell => {
         if (!cell) return;
@@ -350,8 +374,7 @@
     const map = {
       '--bg-main': c.bgMain, '--bg-card': c.bgCard, '--bg-elevated': c.bgElevated,
       '--text-main': c.textMain, '--text-muted': c.textMuted, '--border-color': c.border,
-      '--accent': c.accent, '--check-done': c.checkDone, '--check-mid': c.checkMid,
-      '--gold-color': c.gold, '--bound-gold-color': c.boundGold || '#c084fc',
+      '--accent': c.accent, '--check-done': c.checkDone, '--gold-color': c.gold,
       '--font-size': `${App.state.theme.fontSize || 13}px`,
       '--cb-size': `${App.state.theme.checkboxSize || 15}px`,
       '--class-icon-size': `${App.state.theme.classIconSize || 24}px`
@@ -541,7 +564,13 @@
   };
 
   /* Shared Modal & Form Helpers */
-  App.openModal = ({ title, bodyHtml, footerHtml = '', large = false, onMount = null }) => {
+  App.openModal = ({ title, bodyHtml, footerHtml = '', large = false, onMount = null, onClose = null }) => {
+    if (modalOnClose) {
+      const prev = modalOnClose;
+      modalOnClose = null;
+      prev();
+    }
+    modalOnClose = typeof onClose === 'function' ? onClose : null;
     document.getElementById('modal-title').textContent = title;
     const body = document.getElementById('modal-body');
     const footer = document.getElementById('modal-footer');
@@ -552,7 +581,12 @@
     if (typeof onMount === 'function') onMount(body, footer);
   };
 
-  App.closeModal = () => document.getElementById('modal-backdrop').classList.remove('open');
+  App.closeModal = (opts = {}) => {
+    const cb = modalOnClose;
+    modalOnClose = null;
+    document.getElementById('modal-backdrop').classList.remove('open');
+    if (!opts.skipOnClose && cb) cb();
+  };
 
   App.buildCycleOptions = (selectedId, includeInherit = true, inheritLabel = '상위 설정 상속') => {
     let html = includeInherit ? `<option value="" ${!selectedId ? 'selected' : ''}>${App.esc(inheritLabel)}</option>` : '';

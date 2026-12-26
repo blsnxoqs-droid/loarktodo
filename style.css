@@ -8,9 +8,7 @@
   --border-color: #2b3340;
   --accent: #60a5fa;
   --check-done: #34d399;
-  --check-mid: #fbbf24;
   --gold-color: #facc15;
-  --bound-gold-color: #c084fc;
   --danger: #ef4444;
   --font-size: 13px;
   --cb-size: 15px;
@@ -73,7 +71,11 @@ body.is-light .topbar { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
 .btn:hover { border-color: var(--accent); filter: brightness(1.06); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn-active { border-color: var(--accent); background: rgba(76, 139, 245, 0.14); color: var(--accent); }
+.btn-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
 .btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
 .btn-danger:hover { background: var(--danger); color: #fff; }
 .btn-sm { padding: 3px 8px; font-size: 0.84em; }
@@ -101,7 +103,11 @@ body.is-light .topbar { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
   padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-color);
   background: var(--bg-elevated); cursor: pointer; font-weight: 600;
 }
-.pause-toggle.paused { border-color: var(--check-mid); color: var(--check-mid); background: rgba(245, 158, 11, 0.12); }
+.pause-toggle.paused {
+  border-color: var(--gold-color);
+  color: var(--gold-color);
+  background: color-mix(in srgb, var(--gold-color) 14%, transparent);
+}
 
 .server-pill {
   padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-color);
@@ -285,7 +291,7 @@ td.todo-cell:hover { background: var(--bg-hover); }
 td.todo-cell.is-clickable { cursor: pointer; user-select: none; }
 td.todo-cell.counter-active {
   box-shadow: inset 0 0 0 1.5px var(--accent);
-  background: rgba(76, 139, 245, 0.11);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 
 .cell-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; max-width: 100%; }
@@ -298,15 +304,23 @@ td.todo-cell.counter-active {
 }
 .cb-btn:hover { border-color: var(--accent); transform: scale(1.12); }
 .cb-btn.state-done { background: var(--check-done); border-color: var(--check-done); color: #fff; }
-.cb-btn.state-mid { background: rgba(245, 158, 11, 0.15); border-color: var(--check-mid); color: var(--check-mid); }
-.cb-btn.state-skip { background: transparent; border-color: transparent; color: var(--accent); }
-.cb-btn.state-skip:hover { border-color: var(--accent); background: var(--bg-hover); }
+.cb-btn.state-mid {
+  background: color-mix(in srgb, var(--check-done) 16%, transparent);
+  border-color: var(--check-done);
+  color: var(--check-done);
+}
+.cb-btn.state-skip { background: transparent; border-color: transparent; color: var(--check-done); }
+.cb-btn.state-skip:hover { border-color: var(--check-done); background: var(--bg-hover); }
 .cb-btn svg { width: 72%; height: 72%; pointer-events: none; }
 .cb-btn.state-skip svg { width: 100%; height: 100%; }
 
 td.todo-cell.has-cell-color .cb-btn { border-color: var(--cell-accent); }
 td.todo-cell.has-cell-color .cb-btn.state-done { background: var(--cell-accent); border-color: var(--cell-accent); color: #fff; }
-td.todo-cell.has-cell-color .cb-btn.state-mid { border-color: var(--check-mid); color: var(--check-mid); }
+td.todo-cell.has-cell-color .cb-btn.state-mid {
+  background: color-mix(in srgb, var(--cell-accent) 16%, transparent);
+  border-color: var(--cell-accent);
+  color: var(--cell-accent);
+}
 td.todo-cell.has-cell-color .cb-btn.state-skip { border-color: transparent; background: transparent; color: var(--cell-accent); }
 td.todo-cell.has-cell-color .cb-btn.state-skip:hover { border-color: var(--cell-accent); background: var(--bg-hover); }
 td.todo-cell.has-cell-color .text-cell-input,
@@ -478,7 +492,7 @@ td.todo-cell.has-cell-color .seg-block-fill { background: var(--cell-accent); }
 .icon-tile:hover { border-color: var(--accent); transform: scale(1.06); }
 .icon-tile.active {
   border-color: var(--accent);
-  background: rgba(96, 165, 250, 0.22);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   box-shadow: 0 0 0 1px var(--accent);
 }
 .icon-tile.is-none { color: var(--text-muted); font-size: 16px; font-weight: 700; }
