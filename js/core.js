@@ -383,14 +383,24 @@
           rows: board.rows.map(r => ({ ...r, isChar: false })),
           cols: chars.map(c => {
             const m = board.charMeta?.[c.id] || {};
-            return { id: c.id, label: c.name, char: c, isChar: true, color: m.color || '', cellColor: m.cellColor || '', cycleId: m.cycleId || '', width: Number(m.width) || 0 };
+            return {
+              id: c.id, label: c.name, char: c, isChar: true,
+              color: m.color || '', cellColor: m.cellColor || '', cycleId: m.cycleId || '',
+              width: Number(m.width) || 0,
+              dividerWidth: Number(m.dividerWidth) || 0, dividerColor: m.dividerColor || ''
+            };
           })
         };
       }
       return {
         rows: chars.map(c => {
           const m = board.charMeta?.[c.id] || {};
-          return { id: c.id, label: c.name, char: c, isChar: true, color: m.color || '', cellColor: m.cellColor || '', cycleId: m.cycleId || '', height: Number(m.height) || 0 };
+          return {
+            id: c.id, label: c.name, char: c, isChar: true,
+            color: m.color || '', cellColor: m.cellColor || '', cycleId: m.cycleId || '',
+            height: Number(m.height) || 0,
+            dividerWidth: Number(m.dividerWidth) || 0, dividerColor: m.dividerColor || ''
+          };
         }),
         cols: board.cols.map(c => ({ ...c, isChar: false }))
       };

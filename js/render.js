@@ -184,6 +184,17 @@
     return hasCheckable;
   }
 
+  function getDividerProps(item, axis) {
+    const w = Math.max(0, Math.min(16, Number(item?.dividerWidth) || 0));
+    if (w <= 0) return { cls: '', style: '' };
+    const cls = axis === 'row' ? 'has-row-divider' : 'has-col-divider';
+    const prefix = axis === 'row' ? '--row-div' : '--col-div';
+    const colorPart = item.dividerColor ? `${prefix}-color:${App.esc(item.dividerColor)};` : '';
+    return { cls, style: `${prefix}-w:${w}px;${colorPart}` };
+  }
+
+  const HEADER_TITLE = '드래그: 이동 · 더블클릭: 일괄완료 · Alt+클릭: 일괄중간 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙';
+
   function renderBoardCard(board) {
     const axes = App.getBoardAxes(board);
     let { rows, cols } = axes;
@@ -240,18 +251,21 @@
         const tableStyle = isStretch ? `min-width:${totalW}px;` : `width:${totalW}px;`;
         const tableCls = isStretch ? 'todo-table mode-stretch' : 'todo-table';
 
-        const ths = cols.map(col => {
+        const colDivMap = cols.map(col => getDividerProps(col, 'col'));
+
+        const ths = cols.map((col, ci) => {
           const cyc = col.cycleId ? App.getCycleById(col.cycleId) : null;
           const accentCls = col.color ? 'has-col-accent' : '';
           const accentStyle = col.color ? `--col-accent:${App.esc(col.color)};` : '';
           const dim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
+          const cDiv = colDivMap[ci];
           const inner = col.isChar
             ? renderCharBadge(col.char, true)
             : `<div class="col-header-inner">
                 <div class="axis-col-top">${App.renderAxisIcon(col.icon, col.iconMode)}<span class="col-label-text" title="${App.esc(col.label)}">${App.esc(col.label)}</span></div>
                 ${cyc ? `<span class="cycle-pill">${App.esc(cyc.name)}</span>` : ''}
               </div>`;
-          return `<th draggable="true" class="${accentCls} ${dim}" style="${accentStyle}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
+          return `<th draggable="true" class="${accentCls} ${dim} ${cDiv.cls}" style="${accentStyle}${cDiv.style}" data-ctx="col" data-board-id="${App.esc(board.id)}" data-col-id="${App.esc(col.id)}" title="${HEADER_TITLE}">${inner}<span class="col-resizer" data-resize-col="${App.esc(col.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>`;
         }).join('');
 
         const trs = rows.map(row => {
@@ -260,11 +274,12 @@
           const accentStyle = row.color ? `--row-accent:${App.esc(row.color)};` : '';
           const rowDim = st.dimCompleted && row.isChar && doneCharIds.has(row.id) ? 'char-dimmed' : '';
           const rowHStyle = Number(row.height) > 0 ? `height:${Number(row.height)}px;` : '';
+          const rDiv = getDividerProps(row, 'row');
           const rh = row.isChar
             ? renderCharBadge(row.char, false)
             : `<div class="axis-header-row">${App.renderAxisIcon(row.icon, row.iconMode)}<div class="header-label-wrap"><div class="row-label-text" title="${App.esc(row.label)}">${App.esc(row.label)}</div>${cyc ? `<div class="cycle-pill">${App.esc(cyc.name)}</div>` : ''}</div></div>`;
 
-          const tds = cols.map(col => {
+          const tds = cols.map((col, ci) => {
             const cell = App.getResolvedCell(board, row, col);
             const effCellColor = App.getEffectiveCellColor(board, row, col, cell);
             const cellColorCls = effCellColor ? 'has-cell-color' : '';
@@ -272,10 +287,11 @@
             const colDim = st.dimCompleted && col.isChar && doneCharIds.has(col.id) ? 'char-dimmed' : '';
             const clickableCls = (cell.type === 'checkbox' || cell.type === 'rest' || cell.type === 'counter') ? 'is-clickable' : '';
             const activeCls = (cell.type === 'counter' && App.activeCounterKey === `${board.id}|${row.id}|${col.id}`) ? 'counter-active' : '';
-            return `<td class="todo-cell ${cellColorCls} ${colDim} ${clickableCls} ${activeCls}" style="${cellColorStyle}" data-ctx="cell" data-cell-type="${App.esc(cell.type)}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
+            const cDiv = colDivMap[ci];
+            return `<td class="todo-cell ${cellColorCls} ${colDim} ${clickableCls} ${activeCls} ${cDiv.cls}" style="${cellColorStyle}${cDiv.style}" data-ctx="cell" data-cell-type="${App.esc(cell.type)}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" data-col-id="${App.esc(col.id)}">${renderCellInner(board.id, row, col, cell)}</td>`;
           }).join('');
 
-          return `<tr class="${rowDim}" style="${rowHStyle}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="드래그: 이동 · 더블클릭: 일괄체크 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}</tr>`;
+          return `<tr class="${rowDim} ${rDiv.cls}" style="${rowHStyle}${rDiv.style}" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}"><th draggable="true" class="row-header ${accentCls}" style="${accentStyle}" data-ctx="row" data-board-id="${App.esc(board.id)}" data-row-id="${App.esc(row.id)}" title="${HEADER_TITLE}">${rh}<span class="row-resizer" data-resize-row="${App.esc(row.id)}" data-board-id="${App.esc(board.id)}" title="드래그: 행 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>${tds}</tr>`;
         }).join('');
 
         bodyHtml = `

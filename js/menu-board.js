@@ -8,6 +8,8 @@
     'restMax', 'restGain', 'restCost', 'showSubText', 'clearSubTextOnReset', 'clearOnReset'
   ];
 
+  const DIVIDER_PRESETS = [0, 2, 3, 5, 8];
+
   function setOrInherit(obj, key, val, inheritedVal) {
     if (val === inheritedVal) delete obj[key];
     else obj[key] = val;
@@ -50,6 +52,61 @@
         if (Object.keys(cell).length === 0) delete board.cells[k];
       }
     });
+  }
+
+  function buildDividerFields(axis, widthVal = 0, colorVal = '') {
+    const curW = Math.max(0, Math.min(16, Number(widthVal) || 0));
+    const posLabel = axis === 'row' ? '아래쪽 행 구분선' : '오른쪽 열 구분선';
+    const presetsHtml = DIVIDER_PRESETS.map(px => `
+      <button type="button" class="btn btn-sm ${curW === px ? 'btn-active' : ''}" data-div-preset="${px}">
+        ${px === 0 ? '없음' : `${px}px`}
+      </button>
+    `).join('');
+
+    return `
+      <div class="sub-box">
+        <div class="field-row">
+          <div class="field" style="max-width:170px;">
+            <label>${posLabel} 굵기 (px, 0=없음)</label>
+            <input type="number" class="input" id="ax_div_w" min="0" max="16" value="${curW}" />
+          </div>
+          <div class="field">
+            <label>빠른 선택</label>
+            <div class="quick-bar" id="ax_div_presets">${presetsHtml}</div>
+          </div>
+        </div>
+        ${App.buildColorField('ax_div_color', colorVal || '', '구분선 색상 (비우면 테마 기본 구분선 색 자동 적용)')}
+      </div>
+    `;
+  }
+
+  function bindDividerFields(body) {
+    App.bindColorField(body, 'ax_div_color');
+    const wInp = body.querySelector('#ax_div_w');
+    const presetBtns = Array.from(body.querySelectorAll('[data-div-preset]'));
+    if (!wInp) return;
+
+    const syncActive = () => {
+      const val = Math.max(0, Math.min(16, parseInt(wInp.value, 10) || 0));
+      presetBtns.forEach(btn => {
+        btn.classList.toggle('btn-active', parseInt(btn.dataset.divPreset, 10) === val);
+      });
+    };
+
+    wInp.addEventListener('input', syncActive);
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        wInp.value = btn.dataset.divPreset;
+        syncActive();
+      });
+    });
+  }
+
+  function readDividerInputs(body) {
+    const rawW = parseInt(body.querySelector('#ax_div_w')?.value, 10) || 0;
+    const dividerWidth = rawW > 0 ? Math.max(1, Math.min(16, rawW)) : 0;
+    const dividerColor = body.querySelector('#ax_div_color_text')?.value.trim() || '';
+    return { dividerWidth, dividerColor };
   }
 
   function parseCounterInputs(body, prefix, isCellModal) {
@@ -396,19 +453,24 @@
           </div>
           ${App.buildColorField('ax_color', meta.color || '', `${axisKo} 색상 (${axis === 'row' ? '이름' : '상단선 · 이름'} + ${axisKo} 전체 셀 적용)`)}
           ${App.buildColorField('ax_cell_color', meta.cellColor || '', `셀 색상 따로 지정 (비우면 위 ${axisKo} 색상 적용)`)}
+          ${buildDividerFields(axis, meta.dividerWidth, meta.dividerColor)}
         `,
         footerHtml: `<button class="btn" data-action="close-modal">취소</button><button class="btn btn-primary" id="ax_save">저장</button>`,
         onMount: (body, footer) => {
           bindAxisQuickBar(body, boardId, axis, itemId);
           App.bindColorField(body, 'ax_color');
           App.bindColorField(body, 'ax_cell_color');
+          bindDividerFields(body);
           footer.querySelector('#ax_save').addEventListener('click', () => {
             ch.memo = body.querySelector('#ax_cmemo').value.trim();
             const rawSize = parseInt(body.querySelector('#ax_size').value, 10) || 0;
+            const div = readDividerInputs(body);
             const nextMeta = Object.assign({}, meta, {
               cycleId: body.querySelector('#ax_cycle').value,
               color: body.querySelector('#ax_color_text').value.trim(),
-              cellColor: body.querySelector('#ax_cell_color_text').value.trim()
+              cellColor: body.querySelector('#ax_cell_color_text').value.trim(),
+              dividerWidth: div.dividerWidth,
+              dividerColor: div.dividerColor
             });
             if (axis === 'row') nextMeta.height = rawSize > 0 ? Math.max(26, Math.min(600, rawSize)) : 0;
             else nextMeta.width = rawSize > 0 ? Math.max(46, Math.min(600, rawSize)) : 0;
@@ -462,6 +524,7 @@
 
       ${App.buildColorField('ax_color', item.color || '', `${axisKo} 색상 (${axis === 'row' ? '글씨' : '상단선 · 글씨'} + ${axisKo} 전체 셀 적용)`)}
       ${App.buildColorField('ax_cell_color', item.cellColor || '', `셀 색상 따로 지정 (비우면 위 ${axisKo} 색상 적용)`)}
+      ${buildDividerFields(axis, item.dividerWidth, item.dividerColor)}
       ${showDefault ? `
         <div class="field">
           <label>기본 셀 타입</label>
@@ -493,6 +556,7 @@
         bindAxisQuickBar(body, boardId, axis, itemId);
         App.bindColorField(body, 'ax_color');
         App.bindColorField(body, 'ax_cell_color');
+        bindDividerFields(body);
 
         const paletteEl = body.querySelector('#ax_icon_palette');
         const iconInp = body.querySelector('#ax_icon');
@@ -581,12 +645,15 @@
           App.save(); App.renderAll(); App.closeModal();
         });
         footer.querySelector('#ax_save').addEventListener('click', () => {
+          const div = readDividerInputs(body);
           item.label = body.querySelector('#ax_label').value.trim() || item.label;
           item.icon = iconInp.value.trim();
           item.iconMode = iconModeSel.value || 'original';
           item.cycleId = body.querySelector('#ax_cycle').value;
           item.color = body.querySelector('#ax_color_text').value.trim();
           item.cellColor = body.querySelector('#ax_cell_color_text').value.trim();
+          item.dividerWidth = div.dividerWidth;
+          item.dividerColor = div.dividerColor;
           const rawSize = parseInt(body.querySelector('#ax_size').value, 10) || 0;
           if (axis === 'row') item.height = rawSize > 0 ? Math.max(26, Math.min(600, rawSize)) : 0;
           else item.width = rawSize > 0 ? Math.max(46, Math.min(600, rawSize)) : 0;

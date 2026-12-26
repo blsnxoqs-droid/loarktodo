@@ -439,6 +439,8 @@
     const copy = App.clone(orig);
     copy.id = App.uid(axis === 'row' ? 'r' : 'c');
     copy.label = `${orig.label} (복사)`;
+    delete copy.dividerWidth;
+    delete copy.dividerColor;
     rawArr.splice(idx + 1, 0, copy);
 
     const axes = App.getBoardAxes(board, { includeAllChars: true });
@@ -686,13 +688,22 @@
   });
   document.documentElement.addEventListener('mouseleave', () => { hoveredTarget = null; });
 
-  /* Prevent unwanted browser text/cell selection or input focus on Ctrl+Left-Click */
+  /* Prevent unwanted text selection or drag start on Ctrl/Alt + Left-Click */
   document.addEventListener('mousedown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+    if (e.button !== 0) return;
     if (document.getElementById('modal-backdrop')?.classList.contains('open')) return;
     if (e.target.closest('.col-resizer, .row-resizer')) return;
-    if (e.target.closest('td.todo-cell, th[data-ctx="row"], th[data-ctx="col"]')) {
-      e.preventDefault();
+
+    if (e.ctrlKey || e.metaKey) {
+      if (e.target.closest('td.todo-cell, th[data-ctx="row"], th[data-ctx="col"]')) {
+        e.preventDefault();
+      }
+      return;
+    }
+    if (e.altKey && !e.target.closest('button, .char-memo-tag')) {
+      if (e.target.closest('th[data-ctx="row"], th[data-ctx="col"]')) {
+        e.preventDefault();
+      }
     }
   });
 
@@ -700,8 +711,10 @@
   document.addEventListener('click', (e) => {
     if (e.target.id === 'modal-backdrop') { App.closeModal(); return; }
 
+    const modalOpen = document.getElementById('modal-backdrop')?.classList.contains('open');
+
     // Ctrl+좌클릭: 칸 또는 행/열 제목칸 복사
-    if ((e.ctrlKey || e.metaKey) && !document.getElementById('modal-backdrop')?.classList.contains('open')) {
+    if ((e.ctrlKey || e.metaKey) && !modalOpen) {
       if (!e.target.closest('.col-resizer, .row-resizer')) {
         const td = e.target.closest('td.todo-cell');
         if (td) {
@@ -716,6 +729,19 @@
           copyAxis(th.dataset.boardId, kind, kind === 'row' ? th.dataset.rowId : th.dataset.colId);
           return;
         }
+      }
+    }
+
+    // Alt+좌클릭 (제목칸): 행/열 줄 전체 중간(-) 일괄 토글
+    if (e.altKey && !modalOpen && !e.target.closest('button, .char-memo-tag, .col-resizer, .row-resizer')) {
+      const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
+      if (header) {
+        e.preventDefault();
+        window.getSelection()?.removeAllRanges();
+        const kind = header.dataset.ctx;
+        const targetId = kind === 'row' ? header.dataset.rowId : header.dataset.colId;
+        bulkSetCheckboxes(header.dataset.boardId, kind, targetId, 'toggle-mid');
+        return;
       }
     }
 
@@ -840,15 +866,16 @@
     }
   });
 
-  /* Double-Click Row / Col Header to Bulk Toggle */
+  /* Double-Click Row / Col Header to Bulk Toggle Done */
   document.addEventListener('dblclick', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target.closest('button, .char-memo-tag, .col-resizer, .row-resizer')) return;
     const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
     if (!header) return;
     window.getSelection()?.removeAllRanges();
     const kind = header.dataset.ctx;
     const targetId = kind === 'row' ? header.dataset.rowId : header.dataset.colId;
-    bulkSetCheckboxes(header.dataset.boardId, kind, targetId, e.altKey ? 'toggle-mid' : 'toggle');
+    bulkSetCheckboxes(header.dataset.boardId, kind, targetId, 'toggle');
   });
 
   /* Mouse Wheel anywhere inside Active Counter Cell */
