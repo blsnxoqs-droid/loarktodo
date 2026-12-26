@@ -109,23 +109,32 @@
     return { dividerWidth, dividerColor };
   }
 
+  function parseRestInputs(body, prefix, isCellModal) {
+    const count = Math.max(1, Math.min(20, parseInt(body.querySelector(`#${prefix}_rest_cnt`).value, 10) || 1));
+    const restGain = Math.max(0, App.parseNum(body.querySelector(`#${prefix}_rest_gain`).value, 0));
+    const restCost = Math.max(0, App.parseNum(body.querySelector(`#${prefix}_rest_cost`).value, 0));
+    const restMax = Math.max(0, App.parseNum(body.querySelector(`#${prefix}_rest_max`).value, 0));
+    const out = { count, restGain, restCost, restMax };
+    if (isCellModal) {
+      out.rest = App.round2(Math.max(0, Math.min(restMax, App.parseNum(body.querySelector(`#${prefix}_rest_cur`).value, 0))));
+    }
+    return out;
+  }
+
   function parseCounterInputs(body, prefix, isCellModal) {
-    const rawMin = parseInt(body.querySelector(`#${prefix}_cnt_min`).value, 10);
-    const min = Number.isNaN(rawMin) ? 0 : rawMin;
+    const min = App.parseNum(body.querySelector(`#${prefix}_cnt_min`).value, 0);
     const maxStr = body.querySelector(`#${prefix}_cnt_max`).value.trim();
-    const parsedMax = maxStr === '' ? null : parseInt(maxStr, 10);
-    const max = (parsedMax === null || Number.isNaN(parsedMax)) ? null : Math.max(min, parsedMax);
-    const rawDelta = parseInt(body.querySelector(`#${prefix}_cnt_rdelta`).value, 10);
-    const resetDelta = Number.isNaN(rawDelta) ? 0 : rawDelta;
-    const rawDef = parseInt(body.querySelector(`#${prefix}_cnt_def`).value, 10);
-    const defaultVal = App.clampCounter(Number.isNaN(rawDef) ? min : rawDef, min, max);
-    const step = Math.max(1, parseInt(body.querySelector(`#${prefix}_cnt_step`).value, 10) || 1);
+    const parsedMax = maxStr === '' ? null : Number(maxStr);
+    const max = (parsedMax === null || !Number.isFinite(parsedMax)) ? null : Math.max(min, App.round2(parsedMax));
+    const resetDelta = App.parseNum(body.querySelector(`#${prefix}_cnt_rdelta`).value, 0);
+    const defaultVal = App.clampCounter(App.parseNum(body.querySelector(`#${prefix}_cnt_def`).value, min), min, max);
+    const rawStep = App.parseNum(body.querySelector(`#${prefix}_cnt_step`).value, 1);
+    const step = rawStep > 0 ? Math.max(0.01, rawStep) : 1;
     const showGauge = body.querySelector(`#${prefix}_cnt_gauge`).checked;
 
     const out = { min, max, resetDelta, defaultVal, step, showGauge };
     if (isCellModal) {
-      const rawVal = parseInt(body.querySelector(`#${prefix}_cnt_val`).value, 10);
-      out.value = App.clampCounter(Number.isNaN(rawVal) ? defaultVal : rawVal, min, max);
+      out.value = App.clampCounter(App.parseNum(body.querySelector(`#${prefix}_cnt_val`).value, defaultVal), min, max);
     }
     return out;
   }
@@ -375,31 +384,31 @@
         <div class="field-row">
           <div class="field" style="max-width:160px;">
             <label>체크박스 수 (1~20)</label>
-            <input type="number" class="input" id="${prefix}_cb_count" min="1" max="20" value="${cfg.count || 1}" />
+            <input type="number" class="input" id="${prefix}_cb_count" min="1" max="20" step="1" value="${cfg.count || 1}" />
           </div>
         </div>
       </div>
 
       <div class="sub-box" id="${prefix}_rest_box">
         <div class="field-row">
-          <div class="field"><label>체크박스 수</label><input type="number" class="input" id="${prefix}_rest_cnt" min="1" max="20" value="${cfg.count || 1}" /></div>
-          ${isCellModal ? `<div class="field"><label>현재 휴식 게이지</label><input type="number" class="input" id="${prefix}_rest_cur" min="0" value="${cfg.rest || 0}" /></div>` : ''}
-          <div class="field"><label>미완료당 증가</label><input type="number" class="input" id="${prefix}_rest_gain" min="0" value="${cfg.restGain ?? 20}" /></div>
-          <div class="field"><label>클리어당 소모</label><input type="number" class="input" id="${prefix}_rest_cost" min="0" value="${cfg.restCost ?? 40}" /></div>
-          <div class="field"><label>최대치</label><input type="number" class="input" id="${prefix}_rest_max" min="20" value="${cfg.restMax ?? 100}" /></div>
+          <div class="field"><label>체크박스 수</label><input type="number" class="input" id="${prefix}_rest_cnt" min="1" max="20" step="1" value="${cfg.count || 1}" /></div>
+          ${isCellModal ? `<div class="field"><label>현재 휴식 게이지</label><input type="number" class="input" id="${prefix}_rest_cur" min="0" step="any" value="${cfg.rest ?? 0}" /></div>` : ''}
+          <div class="field"><label>미완료당 증가</label><input type="number" class="input" id="${prefix}_rest_gain" min="0" step="any" value="${cfg.restGain ?? 20}" /></div>
+          <div class="field"><label>클리어당 소모</label><input type="number" class="input" id="${prefix}_rest_cost" min="0" step="any" value="${cfg.restCost ?? 40}" /></div>
+          <div class="field"><label>최대치 (0=바 숨김)</label><input type="number" class="input" id="${prefix}_rest_max" min="0" step="any" value="${cfg.restMax ?? 100}" /></div>
         </div>
       </div>
 
       <div class="sub-box" id="${prefix}_cnt_box">
         <div class="field-row">
-          ${isCellModal ? `<div class="field"><label>값</label><input type="number" class="input" id="${prefix}_cnt_val" value="${cfg.value ?? 0}" /></div>` : ''}
-          <div class="field"><label>최대 (비우면 무제한)</label><input type="number" class="input" id="${prefix}_cnt_max" value="${App.esc(maxVal)}" placeholder="무제한" /></div>
-          <div class="field"><label>최소</label><input type="number" class="input" id="${prefix}_cnt_min" value="${minVal}" /></div>
+          ${isCellModal ? `<div class="field"><label>값</label><input type="number" class="input" id="${prefix}_cnt_val" step="any" value="${cfg.value ?? 0}" /></div>` : ''}
+          <div class="field"><label>최대 (비우면 무제한)</label><input type="number" class="input" id="${prefix}_cnt_max" step="any" value="${App.esc(maxVal)}" placeholder="무제한" /></div>
+          <div class="field"><label>최소</label><input type="number" class="input" id="${prefix}_cnt_min" step="any" value="${minVal}" /></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>리셋 증감 (0 이외 시 기본값 무시)</label><input type="number" class="input" id="${prefix}_cnt_rdelta" value="${resetDelta}" /></div>
-          <div class="field"><label>기본값 (리셋 초기화)</label><input type="number" class="input" id="${prefix}_cnt_def" value="${defaultVal}" /></div>
-          <div class="field"><label>클릭 · 휠 단위</label><input type="number" class="input" id="${prefix}_cnt_step" min="1" value="${cfg.step || 1}" /></div>
+          <div class="field"><label>리셋 증감 (0 이외 시 기본값 무시)</label><input type="number" class="input" id="${prefix}_cnt_rdelta" step="any" value="${resetDelta}" /></div>
+          <div class="field"><label>기본값 (리셋 초기화)</label><input type="number" class="input" id="${prefix}_cnt_def" step="any" value="${defaultVal}" /></div>
+          <div class="field"><label>클릭 · 휠 단위</label><input type="number" class="input" id="${prefix}_cnt_step" min="0.01" step="any" value="${cfg.step || 1}" /></div>
         </div>
         <label class="check-label"><input type="checkbox" id="${prefix}_cnt_gauge" ${cfg.showGauge ? 'checked' : ''} /> 칸별 게이지 바 표시 (최대치 설정 시 표시)</label>
       </div>
@@ -716,15 +725,15 @@
 
           if (showDefault && ctype) {
             const t = ctype.value;
+            const restCfg = parseRestInputs(body, 'ax', false);
             const cntCfg = parseCounterInputs(body, 'ax', false);
+            const cbCount = Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_cb_count').value, 10) || 1));
             item.defaultCell = {
               type: t,
-              count: t === 'rest'
-                ? Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_rest_cnt').value, 10) || 1))
-                : Math.max(1, Math.min(20, parseInt(body.querySelector('#ax_cb_count').value, 10) || 1)),
-              restGain: Math.max(0, parseInt(body.querySelector('#ax_rest_gain').value, 10) || 0),
-              restCost: Math.max(0, parseInt(body.querySelector('#ax_rest_cost').value, 10) || 0),
-              restMax: Math.max(20, parseInt(body.querySelector('#ax_rest_max').value, 10) || 100),
+              count: t === 'rest' ? restCfg.count : cbCount,
+              restGain: restCfg.restGain,
+              restCost: restCfg.restCost,
+              restMax: restCfg.restMax,
               min: cntCfg.min,
               max: cntCfg.max,
               resetDelta: cntCfg.resetDelta,
@@ -846,36 +855,38 @@
             if (sameAsTpl) setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
             else obj.count = cnt;
           } else if (eff === 'rest') {
-            const cnt = Math.max(1, Math.min(20, parseInt(body.querySelector('#cm_rest_cnt').value, 10) || 1));
-            const gain = Math.max(0, parseInt(body.querySelector('#cm_rest_gain').value, 10) || 0);
-            const cost = Math.max(0, parseInt(body.querySelector('#cm_rest_cost').value, 10) || 0);
-            const max = Math.max(20, parseInt(body.querySelector('#cm_rest_max').value, 10) || 100);
-            obj.rest = Math.max(0, Math.min(max, parseInt(body.querySelector('#cm_rest_cur').value, 10) || 0));
+            const restCfg = parseRestInputs(body, 'cm', true);
+            setOrInherit(obj, 'rest', restCfg.rest, 0);
             if (sameAsTpl) {
-              setOrInherit(obj, 'count', cnt, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
-              setOrInherit(obj, 'restGain', gain, tpl.restGain ?? 20);
-              setOrInherit(obj, 'restCost', cost, tpl.restCost ?? 40);
-              setOrInherit(obj, 'restMax', max, tpl.restMax ?? 100);
+              setOrInherit(obj, 'count', restCfg.count, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
+              setOrInherit(obj, 'restGain', restCfg.restGain, Math.max(0, App.parseNum(tpl.restGain, 20)));
+              setOrInherit(obj, 'restCost', restCfg.restCost, Math.max(0, App.parseNum(tpl.restCost, 40)));
+              setOrInherit(obj, 'restMax', restCfg.restMax, Math.max(0, App.parseNum(tpl.restMax, 100)));
             } else {
-              obj.count = cnt; obj.restGain = gain; obj.restCost = cost; obj.restMax = max;
+              obj.count = restCfg.count;
+              obj.restGain = restCfg.restGain;
+              obj.restCost = restCfg.restCost;
+              obj.restMax = restCfg.restMax;
             }
           } else if (eff === 'counter') {
             const cntCfg = parseCounterInputs(body, 'cm', true);
             setOrInherit(obj, 'value', cntCfg.value, cntCfg.defaultVal);
             if (sameAsTpl) {
-              const tplMin = Number.isFinite(Number(tpl.min)) ? Number(tpl.min) : 0;
+              const tplMin = App.parseNum(tpl.min, 0);
               const rawTplMax = tpl.max;
               let tplMax = (rawTplMax === '' || rawTplMax === null || rawTplMax === undefined) ? null
-                : (Number.isFinite(Number(rawTplMax)) ? Number(rawTplMax) : null);
+                : (Number.isFinite(Number(rawTplMax)) ? App.round2(rawTplMax) : null);
               if (tplMax !== null && tplMax < tplMin) tplMax = tplMin;
-              const tplDelta = Number.isFinite(Number(tpl.resetDelta)) ? Number(tpl.resetDelta) : 0;
-              const tplDef = App.clampCounter(Number.isFinite(Number(tpl.defaultVal)) ? Number(tpl.defaultVal) : tplMin, tplMin, tplMax);
+              const tplDelta = App.parseNum(tpl.resetDelta, 0);
+              const tplDef = App.clampCounter(App.parseNum(tpl.defaultVal, tplMin), tplMin, tplMax);
+              const rawTplStep = App.parseNum(tpl.step, 1);
+              const tplStep = rawTplStep > 0 ? Math.max(0.01, rawTplStep) : 1;
 
               setOrInherit(obj, 'min', cntCfg.min, tplMin);
               setOrInherit(obj, 'max', cntCfg.max, tplMax);
               setOrInherit(obj, 'resetDelta', cntCfg.resetDelta, tplDelta);
               setOrInherit(obj, 'defaultVal', cntCfg.defaultVal, tplDef);
-              setOrInherit(obj, 'step', cntCfg.step, Math.max(1, parseInt(tpl.step ?? 1, 10) || 1));
+              setOrInherit(obj, 'step', cntCfg.step, tplStep);
               setOrInherit(obj, 'showGauge', cntCfg.showGauge, !!tpl.showGauge);
             } else {
               obj.min = cntCfg.min;

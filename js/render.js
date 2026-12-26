@@ -111,19 +111,27 @@
     }
 
     if (cell.type === 'rest') {
-      const segCount = Math.min(10, Math.max(1, Math.round(cell.restMax / 20)));
-      const segUnit = cell.restMax / segCount;
-      const segs = [];
-      for (let i = 0; i < segCount; i++) {
-        const fill = Math.max(0, Math.min(100, ((cell.rest - i * segUnit) / segUnit) * 100));
-        segs.push(`<span class="rest-seg"><span class="rest-seg-fill" style="display:block;width:${fill}%;"></span></span>`);
+      let barsHtml = '';
+      if (cell.restMax > 0) {
+        const unitBase = cell.restGain > 0 ? cell.restGain : (cell.restMax >= 20 ? 20 : cell.restMax);
+        const segCount = Math.min(10, Math.max(1, Math.ceil(App.round2(cell.restMax / Math.max(0.01, unitBase)))));
+        const segUnit = cell.restMax / segCount;
+        const segs = [];
+        for (let i = 0; i < segCount; i++) {
+          const fill = Math.max(0, Math.min(100, ((cell.rest - i * segUnit) / segUnit) * 100));
+          segs.push(`<span class="rest-seg"><span class="rest-seg-fill" style="display:block;width:${fill}%;"></span></span>`);
+        }
+        barsHtml = `<span class="rest-bars">${segs.join('')}</span>`;
       }
+      const restTitle = cell.restMax > 0
+        ? `휴식 게이지 ${cell.rest}/${cell.restMax} (클릭하여 수정)`
+        : '휴식 게이지 최대치 0 (우클릭 설정에서 변경)';
       const restHtml = `
         <div class="rest-cell">
           <div class="cb-group">${renderCheckboxButtons(boardId, rowObj.id, colObj.id, cell)}</div>
-          <div class="rest-bar-wrap" data-action="edit-rest" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="휴식 게이지 ${cell.rest}/${cell.restMax} (클릭하여 수정)">
-            <span class="rest-bars">${segs.join('')}</span>
-            <span class="rest-num">${cell.rest}</span>
+          <div class="rest-bar-wrap" data-action="edit-rest" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}" title="${App.esc(restTitle)}">
+            ${barsHtml}
+            <span class="rest-num">${App.esc(cell.rest)}</span>
           </div>
         </div>
       `;
@@ -139,8 +147,8 @@
 
       let gaugeHtml = '';
       if (cell.showGauge && hasMax && cell.max > cell.min) {
-        const range = cell.max - cell.min;
-        const blocks = Math.min(10, Math.max(1, Math.ceil(range / Math.max(1, cell.step))));
+        const range = App.round2(cell.max - cell.min);
+        const blocks = Math.min(10, Math.max(1, Math.ceil(App.round2(range / Math.max(0.01, cell.step)))));
         const unit = range / blocks;
         const prog = cell.value - cell.min;
         const bList = [];
@@ -151,12 +159,14 @@
         gaugeHtml = `<div class="seg-gauge">${bList.join('')}</div>`;
       }
 
+      const stepDown = App.round2(-cell.step);
+      const stepUp = App.round2(cell.step);
       const cntHtml = `
         <div class="counter-stack">
           <div class="counter-wrap" title="칸 아무 데나 클릭 후 마우스 휠로 ±${cell.step} 증감 / Shift+클릭: 포인트">
-            <button class="counter-btn ${atMin ? 'at-limit' : ''}" data-action="step-counter" data-delta="${-cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
+            <button class="counter-btn ${atMin ? 'at-limit' : ''}" data-action="step-counter" data-delta="${stepDown}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
             <span class="counter-val ${met ? 'goal-met' : ''}">${App.esc(valText)}</span>
-            <button class="counter-btn ${atMax ? 'at-limit' : ''}" data-action="step-counter" data-delta="${cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
+            <button class="counter-btn ${atMax ? 'at-limit' : ''}" data-action="step-counter" data-delta="${stepUp}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
           </div>
           ${gaugeHtml}
         </div>

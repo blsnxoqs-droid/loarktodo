@@ -56,20 +56,20 @@
     if (cell.type === 'rest') {
       const checks = cell.checks.slice();
       const consumed = cell.restConsumed.slice();
-      let restVal = cell.rest || 0;
+      let restVal = App.round2(cell.rest || 0);
 
       for (let i = 0; i < cell.count; i++) {
         const cur = checks[i] || 0;
         if (cur !== 1 && nextVal === 1) {
           if (cell.restCost > 0 && restVal >= cell.restCost) {
-            restVal -= cell.restCost;
+            restVal = App.round2(restVal - cell.restCost);
             consumed[i] = cell.restCost;
           } else {
             consumed[i] = 0;
           }
         } else if (cur === 1 && nextVal !== 1) {
           if (consumed[i] > 0) {
-            restVal = Math.min(cell.restMax, restVal + consumed[i]);
+            restVal = App.round2(Math.min(cell.restMax, restVal + consumed[i]));
             consumed[i] = 0;
           }
         }
@@ -231,9 +231,9 @@
     } else if (cfg.type === 'rest') {
       if (sameAsTpl) {
         setOrInherit(obj, 'count', cfg.count, Math.max(1, Math.min(20, parseInt(tpl.count ?? 1, 10) || 1)));
-        setOrInherit(obj, 'restMax', cfg.restMax, Math.max(20, parseInt(tpl.restMax ?? 100, 10) || 100));
-        setOrInherit(obj, 'restGain', cfg.restGain, Math.max(0, parseInt(tpl.restGain ?? 20, 10) || 20));
-        setOrInherit(obj, 'restCost', cfg.restCost, Math.max(0, parseInt(tpl.restCost ?? 40, 10) || 40));
+        setOrInherit(obj, 'restMax', cfg.restMax, Math.max(0, App.parseNum(tpl.restMax, 100)));
+        setOrInherit(obj, 'restGain', cfg.restGain, Math.max(0, App.parseNum(tpl.restGain, 20)));
+        setOrInherit(obj, 'restCost', cfg.restCost, Math.max(0, App.parseNum(tpl.restCost, 40)));
         setOrInherit(obj, 'showSubText', !!cfg.showSubText, !!tpl.showSubText);
         setOrInherit(obj, 'clearSubTextOnReset', !!cfg.clearSubTextOnReset, !!tpl.clearSubTextOnReset);
       } else {
@@ -246,25 +246,27 @@
       }
       if (!configOnly) {
         obj.checks = snap.data.checks.slice();
-        obj.rest = snap.data.rest;
+        obj.rest = App.round2(Math.max(0, Math.min(cfg.restMax, App.parseNum(snap.data.rest, 0))));
         obj.restConsumed = snap.data.restConsumed.slice();
         if (snap.data.subText) obj.subText = snap.data.subText; else delete obj.subText;
       }
     } else if (cfg.type === 'counter') {
       if (sameAsTpl) {
-        const tplMin = Number.isFinite(Number(tpl.min)) ? Number(tpl.min) : 0;
+        const tplMin = App.parseNum(tpl.min, 0);
         const rawTplMax = tpl.max;
         let tplMax = (rawTplMax === '' || rawTplMax === null || rawTplMax === undefined) ? null
-          : (Number.isFinite(Number(rawTplMax)) ? Number(rawTplMax) : null);
+          : (Number.isFinite(Number(rawTplMax)) ? App.round2(rawTplMax) : null);
         if (tplMax !== null && tplMax < tplMin) tplMax = tplMin;
-        const tplDelta = Number.isFinite(Number(tpl.resetDelta)) ? Number(tpl.resetDelta) : 0;
-        const tplDef = App.clampCounter(Number.isFinite(Number(tpl.defaultVal)) ? Number(tpl.defaultVal) : tplMin, tplMin, tplMax);
+        const tplDelta = App.parseNum(tpl.resetDelta, 0);
+        const tplDef = App.clampCounter(App.parseNum(tpl.defaultVal, tplMin), tplMin, tplMax);
+        const rawTplStep = App.parseNum(tpl.step, 1);
+        const tplStep = rawTplStep > 0 ? Math.max(0.01, rawTplStep) : 1;
 
         setOrInherit(obj, 'min', cfg.min, tplMin);
         setOrInherit(obj, 'max', cfg.max, tplMax);
         setOrInherit(obj, 'resetDelta', cfg.resetDelta, tplDelta);
         setOrInherit(obj, 'defaultVal', cfg.defaultVal, tplDef);
-        setOrInherit(obj, 'step', cfg.step, Math.max(1, parseInt(tpl.step ?? 1, 10) || 1));
+        setOrInherit(obj, 'step', cfg.step, tplStep);
         setOrInherit(obj, 'showGauge', !!cfg.showGauge, !!tpl.showGauge);
         setOrInherit(obj, 'showSubText', !!cfg.showSubText, !!tpl.showSubText);
         setOrInherit(obj, 'clearSubTextOnReset', !!cfg.clearSubTextOnReset, !!tpl.clearSubTextOnReset);
@@ -573,20 +575,20 @@
 
     if (resolved.type === 'rest') {
       const consumed = resolved.restConsumed.slice();
-      let restVal = resolved.rest || 0;
+      let restVal = App.round2(resolved.rest || 0);
 
       const setOne = (i, nextVal) => {
         const prev = checks[i] || 0;
         if (prev !== 1 && nextVal === 1) {
           if (resolved.restCost > 0 && restVal >= resolved.restCost) {
-            restVal -= resolved.restCost;
+            restVal = App.round2(restVal - resolved.restCost);
             consumed[i] = resolved.restCost;
           } else {
             consumed[i] = 0;
           }
         } else if (prev === 1 && nextVal !== 1) {
           if (consumed[i] > 0) {
-            restVal = Math.min(resolved.restMax, restVal + consumed[i]);
+            restVal = App.round2(Math.min(resolved.restMax, restVal + consumed[i]));
             consumed[i] = 0;
           }
         }
@@ -686,7 +688,7 @@
     if (!r || !c) return;
 
     const resolved = App.getResolvedCell(board, r, c);
-    const next = App.clampCounter(resolved.value + delta, resolved.min, resolved.max);
+    const next = App.clampCounter(App.round2(resolved.value + delta), resolved.min, resolved.max);
     if (next === resolved.value) return;
 
     const raw = App.ensureCellObj(board, rowId, colId);
@@ -890,9 +892,18 @@
         const c = cols.find(x => x.id === colId);
         if (!r || !c) return;
         const cell = App.getResolvedCell(board, r, c);
-        const input = prompt(`휴식 게이지 입력 (0 ~ ${cell.restMax}):`, String(cell.rest));
+        if (cell.restMax <= 0) {
+          App.toast('휴식 게이지 최대치가 0입니다. 우클릭 설정에서 최대치를 변경해 주세요.');
+          return;
+        }
+        const input = prompt(`휴식 게이지 입력 (0 ~ ${cell.restMax}, 소수 둘째 자리까지):`, String(cell.rest));
         if (input === null) return;
-        const val = Math.max(0, Math.min(cell.restMax, parseInt(input, 10) || 0));
+        const trimmed = input.trim();
+        if (trimmed === '' || !Number.isFinite(Number(trimmed))) {
+          App.toast('올바른 숫자를 입력해 주세요.', true);
+          return;
+        }
+        const val = App.round2(Math.max(0, Math.min(cell.restMax, Number(trimmed))));
         App.ensureCellObj(board, rowId, colId).rest = val;
         App.save(); App.refreshCell(boardId, rowId, colId);
       }
@@ -940,7 +951,7 @@
       }
       else if (act === 'step-counter') {
         e.stopPropagation();
-        stepCounter(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, parseInt(el.dataset.delta, 10));
+        stepCounter(el.dataset.boardId, el.dataset.rowId, el.dataset.colId, App.parseNum(el.dataset.delta, 0));
       }
       return;
     }

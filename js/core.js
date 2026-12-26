@@ -70,15 +70,28 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+  App.round2 = (val) => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return 0;
+    const r = Number(n.toFixed(2));
+    return r === 0 ? 0 : r;
+  };
+
+  App.parseNum = (val, fallback = 0) => {
+    if (val === '' || val === null || val === undefined) return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? App.round2(n) : fallback;
+  };
+
   App.clampCounter = (val, min = 0, max = null) => {
-    const lo = Number.isFinite(Number(min)) ? Number(min) : 0;
-    let n = Number.isFinite(Number(val)) ? Number(val) : lo;
+    const lo = App.parseNum(min, 0);
+    let n = App.parseNum(val, lo);
     if (n < lo) n = lo;
     if (max !== null && max !== '' && max !== undefined && Number.isFinite(Number(max))) {
-      const hi = Math.max(lo, Number(max));
+      const hi = Math.max(lo, App.round2(max));
       if (n > hi) n = hi;
     }
-    return n;
+    return App.round2(n);
   };
 
   App.compressIconFile = (file, maxSize = 48) => new Promise((resolve, reject) => {
@@ -205,7 +218,7 @@
     if ('goal' in cfg) {
       if (cfg.max === undefined) {
         const g = Number(cfg.goal);
-        cfg.max = Number.isFinite(g) && g > 0 ? g : null;
+        cfg.max = Number.isFinite(g) && g > 0 ? App.round2(g) : null;
       }
       delete cfg.goal;
     }
@@ -475,35 +488,33 @@
     const count = Math.max(1, Math.min(20, parseInt(own.count ?? tpl.count ?? 1, 10) || 1));
     const checks = Array.isArray(own.checks) ? own.checks.slice(0, count) : [];
     while (checks.length < count) checks.push(0);
-    const restConsumed = Array.isArray(own.restConsumed) ? own.restConsumed.slice(0, count) : [];
+    const restConsumed = Array.isArray(own.restConsumed) ? own.restConsumed.slice(0, count).map(v => Math.max(0, App.parseNum(v, 0))) : [];
     while (restConsumed.length < count) restConsumed.push(0);
 
-    const min = Number.isFinite(Number(own.min ?? tpl.min)) ? Number(own.min ?? tpl.min) : 0;
+    const min = App.parseNum(own.min ?? tpl.min, 0);
     const rawMax = own.max !== undefined ? own.max : tpl.max;
     let max = (rawMax === '' || rawMax === null || rawMax === undefined) ? null
-      : (Number.isFinite(Number(rawMax)) ? Number(rawMax) : null);
+      : (Number.isFinite(Number(rawMax)) ? App.round2(rawMax) : null);
     if (max !== null && max < min) max = min;
-    const resetDelta = Number.isFinite(Number(own.resetDelta ?? tpl.resetDelta)) ? Number(own.resetDelta ?? tpl.resetDelta) : 0;
-    const defaultVal = App.clampCounter(
-      Number.isFinite(Number(own.defaultVal ?? tpl.defaultVal)) ? Number(own.defaultVal ?? tpl.defaultVal) : min,
-      min, max
-    );
+    const resetDelta = App.parseNum(own.resetDelta ?? tpl.resetDelta, 0);
+    const defaultVal = App.clampCounter(App.parseNum(own.defaultVal ?? tpl.defaultVal, min), min, max);
     const value = App.clampCounter(
-      own.value !== undefined && Number.isFinite(Number(own.value)) ? Number(own.value) : defaultVal,
+      own.value !== undefined && own.value !== '' && Number.isFinite(Number(own.value)) ? Number(own.value) : defaultVal,
       min, max
     );
+    const rawStep = App.parseNum(own.step ?? tpl.step, 1);
+    const step = rawStep > 0 ? Math.max(0.01, rawStep) : 1;
 
-    const restMax = Math.max(20, parseInt(own.restMax ?? tpl.restMax ?? 100, 10) || 100);
-    const rest = Math.max(0, Math.min(restMax, Number.isFinite(Number(own.rest)) ? Number(own.rest) : 0));
+    const restMax = Math.max(0, App.parseNum(own.restMax !== undefined ? own.restMax : tpl.restMax, 100));
+    const rest = Math.max(0, Math.min(restMax, App.parseNum(own.rest, 0)));
+    const restGain = Math.max(0, App.parseNum(own.restGain !== undefined ? own.restGain : tpl.restGain, 20));
+    const restCost = Math.max(0, App.parseNum(own.restCost !== undefined ? own.restCost : tpl.restCost, 40));
 
     return {
       key, type, count, checks, restConsumed,
-      value, min, max, resetDelta, defaultVal,
-      step: Math.max(1, parseInt(own.step ?? tpl.step ?? 1, 10) || 1),
+      value, min, max, resetDelta, defaultVal, step,
       showGauge: own.showGauge !== undefined ? !!own.showGauge : !!tpl.showGauge,
-      rest, restMax,
-      restGain: Math.max(0, parseInt(own.restGain ?? tpl.restGain ?? 20, 10) || 20),
-      restCost: Math.max(0, parseInt(own.restCost ?? tpl.restCost ?? 40, 10) || 40),
+      rest, restMax, restGain, restCost,
       showSubText: own.showSubText !== undefined ? !!own.showSubText : !!tpl.showSubText,
       clearSubTextOnReset: own.clearSubTextOnReset !== undefined ? !!own.clearSubTextOnReset : !!tpl.clearSubTextOnReset,
       subText: own.subText ?? '',
@@ -534,7 +545,7 @@
     if (cell.type === 'rest') {
       const raw = App.ensureCellObj(board, rowObj.id, colObj.id);
       const missed = cell.checks.filter(v => v !== 1).length;
-      raw.rest = Math.min(cell.restMax, (cell.rest || 0) + missed * cell.restGain);
+      raw.rest = App.round2(Math.min(cell.restMax, (cell.rest || 0) + missed * cell.restGain));
       raw.checks = Array(cell.count).fill(0);
       raw.restConsumed = Array(cell.count).fill(0);
       if (cell.showSubText && cell.clearSubTextOnReset) delete raw.subText;
