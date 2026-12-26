@@ -12,21 +12,39 @@
     ['border', '테두리 선'],
     ['accent', '강조 · 버튼 · 선택'],
     ['checkDone', '체크 (완료·중간·스킵)'],
-    ['gold', '별표 (★) 색']
+    ['gold', '별표 (★) 색'],
+    ['danger', '경고 · 삭제 색']
   ];
 
+  function renderSwatches(c) {
+    return [c.bgMain, c.bgCard, c.accent, c.checkDone, c.gold, c.danger || '#ef4444']
+      .map(hex => `<span class="preset-swatch" style="background:${App.esc(hex)};"></span>`)
+      .join('');
+  }
+
   function renderPresetCards(entries, activeKey) {
-    return entries.map(([key, p]) => {
-      const c = p.colors;
-      const swatches = [c.bgMain, c.bgCard, c.accent, c.checkDone, c.gold]
-        .map(hex => `<span class="preset-swatch" style="background:${App.esc(hex)};"></span>`).join('');
-      return `
-        <button type="button" class="preset-card ${activeKey === key ? 'active' : ''}" data-preset="${App.esc(key)}">
-          <div style="font-weight:700;font-size:0.92em;">${App.esc(p.name)}</div>
-          <div class="preset-swatches">${swatches}</div>
+    return entries.map(([key, p]) => `
+      <button type="button" class="preset-card ${activeKey === key ? 'active' : ''}" data-preset="${App.esc(key)}">
+        <div style="font-weight:700;font-size:0.92em;">${App.esc(p.name)}</div>
+        <div class="preset-swatches">${renderSwatches(p.colors)}</div>
+      </button>
+    `).join('');
+  }
+
+  function renderCustomPresetCards(list, activeKey) {
+    if (!list.length) {
+      return `<div style="font-size:0.84em;color:var(--text-muted);padding:4px 2px;">저장된 커스텀 테마가 없습니다. 아래에서 색상을 꾸민 뒤 이름을 적어 저장해 보세요.</div>`;
+    }
+    const cards = list.map(t => `
+      <div class="icon-tile-wrap" style="display:block;width:100%;">
+        <button type="button" class="preset-card ${activeKey === t.id ? 'active' : ''}" data-custom-preset="${App.esc(t.id)}" style="width:100%;">
+          <div style="font-weight:700;font-size:0.92em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${App.esc(t.name)}">${App.esc(t.name)}</div>
+          <div class="preset-swatches">${renderSwatches(t.colors)}</div>
         </button>
-      `;
-    }).join('');
+        <button type="button" class="icon-tile-del" data-del-custom-theme="${App.esc(t.id)}" title="커스텀 테마 삭제">×</button>
+      </div>
+    `).join('');
+    return `<div class="preset-grid">${cards}</div>`;
   }
 
   App.openThemeModal = () => {
@@ -39,7 +57,7 @@
     const lightPresets = entries.filter(([, p]) => p.isLight);
 
     const colorGridHtml = COLOR_FIELDS.map(([key, label]) => {
-      const val = draft.colors[key] || '#3b82f6';
+      const val = draft.colors[key] || (key === 'danger' ? '#ef4444' : '#3b82f6');
       return `
         <div class="field">
           <label>${App.esc(label)}</label>
@@ -59,6 +77,14 @@
       <div>
         <div class="preset-group-label">라이트 테마</div>
         <div class="preset-grid">${renderPresetCards(lightPresets, draft.preset)}</div>
+      </div>
+      <div class="sub-box">
+        <div class="preset-group-label" style="margin:0;">내 커스텀 테마</div>
+        <div id="th_custom_wrap">${renderCustomPresetCards(App.state.customThemes || [], draft.preset)}</div>
+        <div style="display:flex;gap:6px;margin-top:2px;">
+          <input class="input" id="th_custom_name" placeholder="현재 색상 조합 저장 이름 (예: 내 레드 다크)" />
+          <button type="button" class="btn btn-primary" id="th_save_custom">💾 내 테마로 저장</button>
+        </div>
       </div>
 
       <div class="sub-box">
@@ -112,18 +138,31 @@
         }
       },
       onMount: (body, footer) => {
+        const customWrap = body.querySelector('#th_custom_wrap');
+        const customNameInp = body.querySelector('#th_custom_name');
+
         const preview = () => {
           App.state.theme = App.clone(draft);
           App.applyTheme();
         };
 
+        const persistCustomThemesOnly = () => {
+          const curPreview = App.state.theme;
+          App.state.theme = origTheme;
+          App.save();
+          App.state.theme = curPreview;
+        };
+
         const syncInputsFromDraft = () => {
-          body.querySelectorAll('.preset-card').forEach(btn => {
+          body.querySelectorAll('[data-preset]').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.preset === draft.preset);
+          });
+          body.querySelectorAll('[data-custom-preset]').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.customPreset === draft.preset);
           });
           body.querySelector('#th_light').checked = !!draft.isLight;
           COLOR_FIELDS.forEach(([key]) => {
-            const val = draft.colors[key] || '#3b82f6';
+            const val = draft.colors[key] || (key === 'danger' ? '#ef4444' : '#3b82f6');
             const pk = body.querySelector(`[data-tc-picker="${key}"]`);
             const tx = body.querySelector(`[data-tc-text="${key}"]`);
             if (pk) pk.value = val;
@@ -131,7 +170,37 @@
           });
         };
 
-        body.querySelectorAll('.preset-card').forEach(btn => {
+        const refreshCustomList = () => {
+          customWrap.innerHTML = renderCustomPresetCards(App.state.customThemes || [], draft.preset);
+          customWrap.querySelectorAll('[data-custom-preset]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const found = (App.state.customThemes || []).find(t => t.id === btn.dataset.customPreset);
+              if (!found) return;
+              draft.preset = found.id;
+              draft.isLight = !!found.isLight;
+              draft.colors = App.clone(found.colors);
+              syncInputsFromDraft();
+              preview();
+            });
+          });
+          customWrap.querySelectorAll('[data-del-custom-theme]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const id = btn.dataset.delCustomTheme;
+              const found = (App.state.customThemes || []).find(t => t.id === id);
+              if (!found || !confirm(`"${found.name}" 커스텀 테마를 삭제하시겠습니까?`)) return;
+              App.state.customThemes = App.state.customThemes.filter(t => t.id !== id);
+              if (draft.preset === id) draft.preset = '';
+              if (origTheme.preset === id) origTheme.preset = '';
+              persistCustomThemesOnly();
+              refreshCustomList();
+              syncInputsFromDraft();
+              App.toast(`"${found.name}" 커스텀 테마를 삭제했습니다.`);
+            });
+          });
+        };
+
+        body.querySelectorAll('[data-preset]').forEach(btn => {
           btn.addEventListener('click', () => {
             const key = btn.dataset.preset;
             const p = App.THEME_PRESETS[key];
@@ -142,6 +211,38 @@
             syncInputsFromDraft();
             preview();
           });
+        });
+
+        body.querySelector('#th_save_custom').addEventListener('click', () => {
+          const name = customNameInp.value.trim();
+          if (!name) return App.toast('저장할 테마 이름을 입력해 주세요.', true);
+          App.state.customThemes = App.state.customThemes || [];
+          const existing = App.state.customThemes.find(t => t.name === name);
+          if (existing) {
+            if (!confirm(`"${name}" 커스텀 테마가 이미 있습니다. 현재 색상으로 덮어쓸까요?`)) return;
+            existing.isLight = !!draft.isLight;
+            existing.colors = App.clone(draft.colors);
+            draft.preset = existing.id;
+            persistCustomThemesOnly();
+            customNameInp.value = '';
+            refreshCustomList();
+            syncInputsFromDraft();
+            App.toast(`"${name}" 커스텀 테마를 업데이트했습니다.`);
+            return;
+          }
+          const newTheme = {
+            id: App.uid('thm'),
+            name,
+            isLight: !!draft.isLight,
+            colors: App.clone(draft.colors)
+          };
+          App.state.customThemes.push(newTheme);
+          draft.preset = newTheme.id;
+          persistCustomThemesOnly();
+          customNameInp.value = '';
+          refreshCustomList();
+          syncInputsFromDraft();
+          App.toast(`"${name}" 커스텀 테마를 저장했습니다.`);
         });
 
         COLOR_FIELDS.forEach(([key]) => {
@@ -184,12 +285,14 @@
         });
 
         footer.querySelector('#th_reset').addEventListener('click', () => {
-          const p = App.THEME_PRESETS[draft.preset] || App.THEME_PRESETS.slateDark;
-          draft.isLight = !!p.isLight;
-          draft.colors = App.clone(p.colors);
+          const found = App.THEME_PRESETS[draft.preset]
+            || (App.state.customThemes || []).find(t => t.id === draft.preset)
+            || App.THEME_PRESETS.slateDark;
+          draft.isLight = !!found.isLight;
+          draft.colors = App.clone(found.colors);
           syncInputsFromDraft();
           preview();
-          App.toast(`"${p.name}" 기본 색상으로 복원했습니다.`);
+          App.toast(`"${found.name}" 기본 색상으로 복원했습니다.`);
         });
 
         footer.querySelector('#th_save').addEventListener('click', () => {
@@ -200,6 +303,8 @@
           App.closeModal({ skipOnClose: true });
           App.toast('테마 및 밀도 설정을 저장했습니다.');
         });
+
+        refreshCustomList();
       }
     });
   };
