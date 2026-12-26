@@ -91,7 +91,7 @@
         ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="3.5" y1="8" x2="12.5" y2="8"/></svg>`
         : st === 3
         ? `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.8" y="2.2" width="3" height="11.6" rx="0.7"/><rect x="9.2" y="2.2" width="3" height="11.6" rx="0.7"/></svg>` : '';
-      return `<button class="cb-btn ${cls}" data-action="toggle-cb" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowId)}" data-col-id="${App.esc(colId)}" data-idx="${idx}" title="클릭: 완료(✓) / Alt+클릭: 중간(-) / Alt+우클릭: 스킵(⏸)">${svg}</button>`;
+      return `<button class="cb-btn ${cls}" data-action="toggle-cb" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowId)}" data-col-id="${App.esc(colId)}" data-idx="${idx}" title="클릭: 완료(✓) / Alt+클릭: 중간(-) / Alt+우클릭: 스킵(⏸) / Shift+클릭: 포인트">${svg}</button>`;
     }).join('');
   }
 
@@ -153,7 +153,7 @@
 
       const cntHtml = `
         <div class="counter-stack">
-          <div class="counter-wrap" title="칸 아무 데나 클릭 후 마우스 휠로 ±${cell.step} 증감">
+          <div class="counter-wrap" title="칸 아무 데나 클릭 후 마우스 휠로 ±${cell.step} 증감 / Shift+클릭: 포인트">
             <button class="counter-btn ${atMin ? 'at-limit' : ''}" data-action="step-counter" data-delta="${-cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">−</button>
             <span class="counter-val ${met ? 'goal-met' : ''}">${App.esc(valText)}</span>
             <button class="counter-btn ${atMax ? 'at-limit' : ''}" data-action="step-counter" data-delta="${cell.step}" data-board-id="${App.esc(boardId)}" data-row-id="${App.esc(rowObj.id)}" data-col-id="${App.esc(colObj.id)}">+</button>
@@ -193,7 +193,7 @@
     return { cls, style: `${prefix}-w:${w}px;${colorPart}` };
   }
 
-  const HEADER_TITLE = '드래그: 이동 · 더블클릭: 일괄완료 · Alt+클릭: 일괄중간 · Alt+우클릭: 일괄스킵 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙';
+  const HEADER_TITLE = '드래그: 이동 · 더블클릭: 일괄완료 · Alt+클릭: 일괄중간 · Alt+우클릭: 일괄스킵 · Shift+클릭: 일괄포인트 · 우클릭: 설정 · Ctrl+좌/우클릭: 복붙';
 
   function renderBoardCard(board) {
     const axes = App.getBoardAxes(board);
@@ -450,7 +450,7 @@
       if (!th) return;
 
       th.addEventListener('dragstart', e => {
-        if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('button, input, .row-resizer, .char-memo-tag')) {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('button, input, .row-resizer, .char-memo-tag')) {
           e.preventDefault();
           return;
         }
@@ -497,7 +497,7 @@
       const colId = th.dataset.colId;
 
       th.addEventListener('dragstart', e => {
-        if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('button, input, .col-resizer, .char-memo-tag')) {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('button, input, .col-resizer, .char-memo-tag')) {
           e.preventDefault();
           return;
         }

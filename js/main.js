@@ -13,7 +13,7 @@
     'clearOnReset'
   ];
 
-  const CELL_CONFIG_KEYS = [...CELL_TYPE_CFG_KEYS, 'cellColor', 'cycleId'];
+  const CELL_CONFIG_KEYS = [...CELL_TYPE_CFG_KEYS, 'point', 'cellColor', 'cycleId'];
 
   function setOrInherit(obj, key, val, inheritedVal) {
     if (val === inheritedVal) delete obj[key];
@@ -96,6 +96,57 @@
     App.renderAll();
   }
 
+  /* ===== Cell Point Toggle (Reset-Persistent Highlight) ===== */
+  function toggleCellPoint(boardId, rowId, colId) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const { rows, cols } = App.getBoardAxes(board);
+    const r = rows.find(x => x.id === rowId);
+    const c = cols.find(x => x.id === colId);
+    if (!r || !c) return;
+    const res = App.getResolvedCell(board, r, c);
+    if (res.type === 'empty') return;
+
+    const key = App.getCellKey(rowId, colId);
+    const obj = App.ensureCellObj(board, rowId, colId);
+    if (obj.point) delete obj.point;
+    else obj.point = true;
+    if (Object.keys(obj).length === 0) delete board.cells[key];
+
+    App.save();
+    App.refreshCell(boardId, rowId, colId);
+  }
+
+  function bulkTogglePoint(boardId, scope, targetId) {
+    const board = App.state.boards.find(b => b.id === boardId);
+    if (!board) return;
+    const { rows, cols } = App.getBoardAxes(board);
+    const targetRows = scope === 'row' ? rows.filter(r => r.id === targetId) : rows;
+    const targetCols = scope === 'col' ? cols.filter(c => c.id === targetId) : cols;
+
+    const targets = [];
+    targetRows.forEach(r => targetCols.forEach(c => {
+      const cell = App.getResolvedCell(board, r, c);
+      if (cell.type !== 'empty') targets.push({ r, c, cell });
+    }));
+
+    if (!targets.length) return App.toast('포인트를 표시할 셀이 없습니다.', true);
+
+    const turnOn = !targets.every(({ cell }) => cell.point);
+    targets.forEach(({ r, c }) => {
+      const key = App.getCellKey(r.id, c.id);
+      if (turnOn) {
+        App.ensureCellObj(board, r.id, c.id).point = true;
+      } else if (board.cells[key]) {
+        delete board.cells[key].point;
+        if (Object.keys(board.cells[key]).length === 0) delete board.cells[key];
+      }
+    });
+
+    App.save();
+    App.renderBoards();
+  }
+
   /* ===== Cell Copy / Paste ===== */
   function copyCell(boardId, rowId, colId) {
     const board = App.state.boards.find(b => b.id === boardId);
@@ -125,6 +176,7 @@
         showSubText: res.showSubText,
         clearSubTextOnReset: res.clearSubTextOnReset,
         clearOnReset: res.clearOnReset,
+        point: res.point,
         cellColor: raw.cellColor || '',
         cycleId: raw.cycleId || ''
       },
@@ -158,6 +210,7 @@
 
     CELL_TYPE_CFG_KEYS.forEach(k => delete obj[k]);
     if (!sameAsTpl) obj.type = cfg.type;
+    if (cfg.type !== 'empty' && cfg.point) obj.point = true; else delete obj.point;
     if (cfg.cellColor) obj.cellColor = cfg.cellColor; else delete obj.cellColor;
     if (cfg.cycleId) obj.cycleId = cfg.cycleId; else delete obj.cycleId;
 
@@ -670,6 +723,8 @@
   App.appendCopiedAxisToBoard = appendCopiedAxisToBoard;
   App.bulkSetCheckboxes = bulkSetCheckboxes;
   App.setCellCheckState = setCellCheckState;
+  App.toggleCellPoint = toggleCellPoint;
+  App.bulkTogglePoint = bulkTogglePoint;
 
   /* Track Hovered Cell or Row/Col Header for Ctrl+C / Ctrl+V */
   document.addEventListener('mouseover', (e) => {
@@ -688,7 +743,7 @@
   });
   document.documentElement.addEventListener('mouseleave', () => { hoveredTarget = null; });
 
-  /* Prevent unwanted text selection or drag start on Ctrl/Alt + Left-Click */
+  /* Prevent unwanted text selection or drag start on Ctrl / Alt / Shift + Left-Click */
   document.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     if (document.getElementById('modal-backdrop')?.classList.contains('open')) return;
@@ -702,6 +757,16 @@
     }
     if (e.altKey && !e.target.closest('button, .char-memo-tag')) {
       if (e.target.closest('th[data-ctx="row"], th[data-ctx="col"]')) {
+        e.preventDefault();
+      }
+      return;
+    }
+    if (e.shiftKey) {
+      const inp = e.target.closest('input');
+      if (inp && document.activeElement === inp) return;
+      if (e.target.closest('td.todo-cell')) {
+        e.preventDefault();
+      } else if (!e.target.closest('button, .char-memo-tag') && e.target.closest('th[data-ctx="row"], th[data-ctx="col"]')) {
         e.preventDefault();
       }
     }
@@ -728,6 +793,33 @@
           const kind = th.dataset.ctx;
           copyAxis(th.dataset.boardId, kind, kind === 'row' ? th.dataset.rowId : th.dataset.colId);
           return;
+        }
+      }
+    }
+
+    // Shift+좌클릭: 개별 셀 또는 행/열 줄 전체 포인트 표시 토글 (리셋 유지)
+    if (e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !modalOpen) {
+      if (!e.target.closest('.col-resizer, .row-resizer')) {
+        const td = e.target.closest('td.todo-cell');
+        if (td) {
+          const inp = e.target.closest('input');
+          if (!inp || document.activeElement !== inp) {
+            e.preventDefault();
+            window.getSelection()?.removeAllRanges();
+            toggleCellPoint(td.dataset.boardId, td.dataset.rowId, td.dataset.colId);
+            return;
+          }
+        }
+        if (!e.target.closest('button, .char-memo-tag')) {
+          const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
+          if (header) {
+            e.preventDefault();
+            window.getSelection()?.removeAllRanges();
+            const kind = header.dataset.ctx;
+            const targetId = kind === 'row' ? header.dataset.rowId : header.dataset.colId;
+            bulkTogglePoint(header.dataset.boardId, kind, targetId);
+            return;
+          }
         }
       }
     }
@@ -868,7 +960,7 @@
 
   /* Double-Click Row / Col Header to Bulk Toggle Done */
   document.addEventListener('dblclick', (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.target.closest('button, .char-memo-tag, .col-resizer, .row-resizer')) return;
     const header = e.target.closest('th[data-ctx="row"], th[data-ctx="col"]');
     if (!header) return;

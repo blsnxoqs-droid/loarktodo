@@ -16,27 +16,27 @@
   App.THEME_PRESETS = {
     slateDark: {
       name: '미드나잇 슬레이트', isLight: false,
-      colors: { bgMain: '#0e1117', bgCard: '#161b22', bgElevated: '#1d2430', textMain: '#e6edf3', textMuted: '#8b949e', border: '#2b3340', accent: '#60a5fa', checkDone: '#34d399', gold: '#facc15', danger: '#ef4444' }
+      colors: { bgMain: '#0e1117', bgCard: '#161b22', bgElevated: '#1d2430', textMain: '#e6edf3', textMuted: '#8b949e', border: '#2b3340', accent: '#60a5fa', checkDone: '#34d399', cellPoint: '#f472b6', gold: '#facc15', danger: '#ef4444' }
     },
     plumDark: {
       name: '벨벳 로즈다크', isLight: false,
-      colors: { bgMain: '#141218', bgCard: '#1c1922', bgElevated: '#25212d', textMain: '#f2edf7', textMuted: '#9e95ad', border: '#342e40', accent: '#c084fc', checkDone: '#4ade80', gold: '#fcd34d', danger: '#f43f5e' }
+      colors: { bgMain: '#141218', bgCard: '#1c1922', bgElevated: '#25212d', textMain: '#f2edf7', textMuted: '#9e95ad', border: '#342e40', accent: '#c084fc', checkDone: '#4ade80', cellPoint: '#38bdf8', gold: '#fcd34d', danger: '#f43f5e' }
     },
     espressoDark: {
       name: '모카 골드', isLight: false,
-      colors: { bgMain: '#141210', bgCard: '#1d1a17', bgElevated: '#26221e', textMain: '#f3ede6', textMuted: '#a69c91', border: '#36302a', accent: '#e2a856', checkDone: '#6ee7b7', gold: '#fbbf24', danger: '#e05a47' }
+      colors: { bgMain: '#141210', bgCard: '#1d1a17', bgElevated: '#26221e', textMain: '#f3ede6', textMuted: '#a69c91', border: '#36302a', accent: '#e2a856', checkDone: '#6ee7b7', cellPoint: '#c084fc', gold: '#fbbf24', danger: '#e05a47' }
     },
     cloudLight: {
       name: '클라우드 화이트', isLight: true,
-      colors: { bgMain: '#f5f7fa', bgCard: '#ffffff', bgElevated: '#f9fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#e2e8f0', accent: '#3b82f6', checkDone: '#10b981', gold: '#d97706', danger: '#dc2626' }
+      colors: { bgMain: '#f5f7fa', bgCard: '#ffffff', bgElevated: '#f9fafc', textMain: '#1e293b', textMuted: '#64748b', border: '#e2e8f0', accent: '#3b82f6', checkDone: '#10b981', cellPoint: '#db2777', gold: '#d97706', danger: '#dc2626' }
     },
     blossomLight: {
       name: '피치 블라썸', isLight: true,
-      colors: { bgMain: '#fdf8f8', bgCard: '#ffffff', bgElevated: '#faf2f3', textMain: '#33252a', textMuted: '#8a7279', border: '#eedde0', accent: '#e86f88', checkDone: '#22c55e', gold: '#d97706', danger: '#be123c' }
+      colors: { bgMain: '#fdf8f8', bgCard: '#ffffff', bgElevated: '#faf2f3', textMain: '#33252a', textMuted: '#8a7279', border: '#eedde0', accent: '#e86f88', checkDone: '#22c55e', cellPoint: '#7c3aed', gold: '#d97706', danger: '#be123c' }
     },
     sageLight: {
       name: '세이지 크림', isLight: true,
-      colors: { bgMain: '#f4f7f4', bgCard: '#ffffff', bgElevated: '#edf3ee', textMain: '#1f2e26', textMuted: '#637a6d', border: '#d6e3da', accent: '#2e9e73', checkDone: '#16a34a', gold: '#ca8a04', danger: '#dc2626' }
+      colors: { bgMain: '#f4f7f4', bgCard: '#ffffff', bgElevated: '#edf3ee', textMain: '#1f2e26', textMuted: '#637a6d', border: '#d6e3da', accent: '#2e9e73', checkDone: '#16a34a', cellPoint: '#7c3aed', gold: '#ca8a04', danger: '#dc2626' }
     }
   };
 
@@ -312,17 +312,22 @@
     delete s.settings.goldLimitPerChar;
     delete s.settings.enforceGoldLimit;
     s.theme = Object.assign({}, def.theme, raw?.theme || {});
-    const presetFallback = App.THEME_PRESETS[s.theme.preset]?.colors || def.theme.colors;
+    const presetFallback = App.THEME_PRESETS[s.theme.preset]?.colors
+      || (s.theme.isLight ? App.THEME_PRESETS.cloudLight.colors : App.THEME_PRESETS.slateDark.colors);
     s.theme.colors = normalizeThemeColors(raw?.theme?.colors, presetFallback);
     s.customThemes = Array.isArray(raw?.customThemes)
       ? raw.customThemes
           .filter(t => t && typeof t === 'object' && t.id && t.colors)
-          .map(t => ({
-            id: String(t.id),
-            name: String(t.name || '커스텀 테마'),
-            isLight: !!t.isLight,
-            colors: normalizeThemeColors(t.colors, def.theme.colors)
-          }))
+          .map(t => {
+            const isLight = !!t.isLight;
+            const fb = isLight ? App.THEME_PRESETS.cloudLight.colors : App.THEME_PRESETS.slateDark.colors;
+            return {
+              id: String(t.id),
+              name: String(t.name || '커스텀 테마'),
+              isLight,
+              colors: normalizeThemeColors(t.colors, fb)
+            };
+          })
       : [];
     if (!Array.isArray(s.cycles) || !s.cycles.length) s.cycles = def.cycles;
     if (!s.classIcons || typeof s.classIcons !== 'object') s.classIcons = def.classIcons;
@@ -358,6 +363,10 @@
         if (!cell) return;
         if (cell.color && !cell.cellColor) cell.cellColor = cell.color;
         if ('color' in cell) delete cell.color;
+        if ('point' in cell) {
+          if (cell.point) cell.point = true;
+          else delete cell.point;
+        }
         cleanupLegacyCellCfg(cell);
       });
     });
@@ -391,7 +400,9 @@
     const map = {
       '--bg-main': c.bgMain, '--bg-card': c.bgCard, '--bg-elevated': c.bgElevated,
       '--text-main': c.textMain, '--text-muted': c.textMuted, '--border-color': c.border,
-      '--accent': c.accent, '--check-done': c.checkDone, '--gold-color': c.gold,
+      '--accent': c.accent, '--check-done': c.checkDone,
+      '--cell-point': c.cellPoint || '#f472b6',
+      '--gold-color': c.gold,
       '--danger': c.danger || '#ef4444',
       '--font-size': `${App.state.theme.fontSize || 13}px`,
       '--cb-size': `${App.state.theme.checkboxSize || 15}px`,
@@ -498,6 +509,7 @@
       subText: own.subText ?? '',
       text: own.text ?? '',
       clearOnReset: own.clearOnReset !== undefined ? !!own.clearOnReset : (tpl.clearOnReset !== undefined ? !!tpl.clearOnReset : true),
+      point: type !== 'empty' && !!own.point,
       cellColor: own.cellColor || '',
       cycleId: own.cycleId || ''
     };
@@ -509,8 +521,10 @@
     return board.cells[key];
   };
 
-  App.getEffectiveCellColor = (board, row, col, cell) =>
-    cell?.cellColor || row?.cellColor || row?.color || col?.cellColor || col?.color || board.cellColor || '';
+  App.getEffectiveCellColor = (board, row, col, cell) => {
+    if (cell?.point) return 'var(--cell-point)';
+    return cell?.cellColor || row?.cellColor || row?.color || col?.cellColor || col?.color || board.cellColor || '';
+  };
 
   App.getEffectiveCycleId = (board, row, col, cell) =>
     cell?.cycleId || row?.cycleId || col?.cycleId || board.cycleId || 'none';

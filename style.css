@@ -8,6 +8,7 @@
   --border-color: #2b3340;
   --accent: #60a5fa;
   --check-done: #34d399;
+  --cell-point: #f472b6;
   --gold-color: #facc15;
   --danger: #ef4444;
   --font-size: 13px;
@@ -327,6 +328,7 @@ td.todo-cell.has-cell-color .text-cell-input,
 td.todo-cell.has-cell-color .counter-val { color: var(--cell-accent); }
 td.todo-cell.has-cell-color .rest-seg-fill,
 td.todo-cell.has-cell-color .seg-block-fill { background: var(--cell-accent); }
+td.todo-cell.has-cell-color .counter-btn:hover { border-color: var(--cell-accent); color: var(--cell-accent); }
 
 /* Sub-Text Input (under Checkbox / Rest / Counter) */
 .sub-text-input {

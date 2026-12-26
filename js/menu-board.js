@@ -427,6 +427,8 @@
     body.querySelector(`#${prefix}_cnt_box`).style.display = effType === 'counter' ? '' : 'none';
     body.querySelector(`#${prefix}_subtext_box`).style.display = (effType === 'checkbox' || effType === 'rest' || effType === 'counter') ? '' : 'none';
     body.querySelector(`#${prefix}_txt_box`).style.display = effType === 'text' ? '' : 'none';
+    const pointRow = body.querySelector(`#${prefix}_point_wrap`);
+    if (pointRow) pointRow.style.display = effType === 'empty' ? 'none' : '';
   }
 
   function buildAxisQuickBar(axisKo, isCharAxis) {
@@ -436,6 +438,7 @@
         <button type="button" class="btn btn-sm" id="ax_q_mid">▬ 중간(-)</button>
         <button type="button" class="btn btn-sm" id="ax_q_skip">⏸ 스킵</button>
         <button type="button" class="btn btn-sm" id="ax_q_clear">↺ 해제</button>
+        <button type="button" class="btn btn-sm" id="ax_q_point">✦ 포인트</button>
         <button type="button" class="btn btn-sm" id="ax_q_copy">📋 이 ${axisKo} 복사</button>
         ${!isCharAxis ? `<button type="button" class="btn btn-sm" id="ax_q_dup">➕ 새 ${axisKo}으로 복제</button>` : ''}
         ${App.copiedAxis ? `<button type="button" class="btn btn-sm" id="ax_q_paste_all">📥 붙여넣기 (전체)</button><button type="button" class="btn btn-sm" id="ax_q_paste_cfg">📥 제목·설정만</button>` : ''}
@@ -449,6 +452,7 @@
     body.querySelector('#ax_q_mid')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 2); App.closeModal(); });
     body.querySelector('#ax_q_skip')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 3); App.closeModal(); });
     body.querySelector('#ax_q_clear')?.addEventListener('click', () => { App.bulkSetCheckboxes?.(boardId, axis, itemId, 0); App.closeModal(); });
+    body.querySelector('#ax_q_point')?.addEventListener('click', () => { App.bulkTogglePoint?.(boardId, axis, itemId); App.closeModal(); });
     body.querySelector('#ax_q_copy')?.addEventListener('click', () => { App.copyAxis?.(boardId, axis, itemId); App.closeModal(); });
     body.querySelector('#ax_q_dup')?.addEventListener('click', () => { App.duplicateAxis?.(boardId, axis, itemId); App.closeModal(); });
     body.querySelector('#ax_q_paste_all')?.addEventListener('click', () => { App.pasteAxis?.(boardId, axis, itemId, false); App.closeModal(); });
@@ -761,6 +765,7 @@
         <button type="button" class="btn btn-sm" id="cm_q_copy">📋 이 칸 복사</button>
         ${App.copiedCell ? `<button type="button" class="btn btn-sm" id="cm_q_paste_all">📥 전체 붙여넣기</button><button type="button" class="btn btn-sm" id="cm_q_paste_cfg">📥 설정만 붙여넣기</button>` : ''}
         ${isCheckable ? `<button type="button" class="btn btn-sm" id="cm_q_done">✓ 완료</button><button type="button" class="btn btn-sm" id="cm_q_mid">▬ 중간(-)</button><button type="button" class="btn btn-sm" id="cm_q_skip">⏸ 스킵</button><button type="button" class="btn btn-sm" id="cm_q_zero">↺ 해제</button>` : ''}
+        ${res.type !== 'empty' ? `<button type="button" class="btn btn-sm ${res.point ? 'btn-active' : ''}" id="cm_q_point">✦ 포인트 ${res.point ? '해제' : '표시'}</button>` : ''}
       </div>
     `;
 
@@ -788,7 +793,13 @@
         </div>
       </div>
       ${buildCellConfigFields('cm', res, true)}
-      ${App.buildColorField('cm_cell_color', raw.cellColor || '', '개별 셀 색상 (행/열 색상보다 최우선 적용)')}
+      <div id="cm_point_wrap">
+        <label class="check-label">
+          <input type="checkbox" id="cm_point" ${res.point ? 'checked' : ''} />
+          ✦ 셀 포인트 표시 (테마 포인트 색 적용 · 리셋 유지 · 단축키 Shift+클릭)
+        </label>
+      </div>
+      ${App.buildColorField('cm_cell_color', raw.cellColor || '', '개별 셀 색상 (포인트 미적용 시 행/열 색상보다 우선)')}
     `;
 
     App.openModal({
@@ -813,6 +824,7 @@
         body.querySelector('#cm_q_mid')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 2); App.closeModal(); });
         body.querySelector('#cm_q_skip')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 3); App.closeModal(); });
         body.querySelector('#cm_q_zero')?.addEventListener('click', () => { App.setCellCheckState?.(boardId, rowId, colId, 0); App.closeModal(); });
+        body.querySelector('#cm_q_point')?.addEventListener('click', () => { App.toggleCellPoint?.(boardId, rowId, colId); App.closeModal(); });
 
         footer.querySelector('#cm_clear').addEventListener('click', () => {
           delete board.cells[key];
@@ -897,6 +909,9 @@
             delete obj.clearSubTextOnReset;
             delete obj.subText;
           }
+
+          if (eff !== 'empty' && body.querySelector('#cm_point')?.checked) obj.point = true;
+          else delete obj.point;
 
           const cyc = body.querySelector('#cm_cycle').value;
           const col = body.querySelector('#cm_cell_color_text').value.trim();

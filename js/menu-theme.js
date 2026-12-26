@@ -12,9 +12,14 @@
     ['border', '테두리 선'],
     ['accent', '강조 · 버튼 · 선택'],
     ['checkDone', '체크 (완료·중간·스킵)'],
+    ['cellPoint', '셀 포인트 색'],
     ['gold', '별표 (★) 색'],
     ['danger', '경고 · 삭제 색']
   ];
+
+  function getFallbackColor(key) {
+    return App.THEME_PRESETS.slateDark.colors[key] || '#3b82f6';
+  }
 
   function getNextCustomThemeName(list) {
     const used = new Set((list || []).map(t => String(t.name || '').trim()));
@@ -24,7 +29,7 @@
   }
 
   function renderSwatches(c) {
-    return [c.bgMain, c.bgCard, c.accent, c.checkDone, c.gold, c.danger || '#ef4444']
+    return [c.bgMain, c.bgCard, c.accent, c.checkDone, c.cellPoint || '#f472b6', c.gold, c.danger || '#ef4444']
       .map(hex => `<span class="preset-swatch" style="background:${App.esc(hex)};"></span>`)
       .join('');
   }
@@ -64,7 +69,7 @@
     const lightPresets = entries.filter(([, p]) => p.isLight);
 
     const colorGridHtml = COLOR_FIELDS.map(([key, label]) => {
-      const val = draft.colors[key] || (key === 'danger' ? '#ef4444' : '#3b82f6');
+      const val = draft.colors[key] || getFallbackColor(key);
       return `
         <div class="field">
           <label>${App.esc(label)}</label>
@@ -175,7 +180,7 @@
           });
           body.querySelector('#th_light').checked = !!draft.isLight;
           COLOR_FIELDS.forEach(([key]) => {
-            const val = draft.colors[key] || (key === 'danger' ? '#ef4444' : '#3b82f6');
+            const val = draft.colors[key] || getFallbackColor(key);
             const pk = body.querySelector(`[data-tc-picker="${key}"]`);
             const tx = body.querySelector(`[data-tc-text="${key}"]`);
             if (pk) pk.value = val;
