@@ -117,9 +117,15 @@
             <label>체크박스 크기 (px)</label>
             <input type="number" class="input" id="th_cb" min="12" max="24" value="${draft.checkboxSize || 15}" />
           </div>
+        </div>
+        <div class="field-row">
           <div class="field">
-            <label>아이콘 크기 (px)</label>
-            <input type="number" class="input" id="th_icon" min="16" max="36" value="${draft.classIconSize || 24}" />
+            <label>열 아이콘 크기 (px · 상단 제목줄)</label>
+            <input type="number" class="input" id="th_col_icon" min="12" max="48" value="${draft.colIconSize || 24}" />
+          </div>
+          <div class="field">
+            <label>행 아이콘 크기 (px · 좌측 제목열)</label>
+            <input type="number" class="input" id="th_row_icon" min="12" max="48" value="${draft.rowIconSize || 24}" />
           </div>
         </div>
         <label class="check-label">
@@ -304,8 +310,12 @@
           draft.checkboxSize = Math.max(12, Math.min(24, parseInt(e.target.value, 10) || 15));
           preview();
         });
-        body.querySelector('#th_icon').addEventListener('input', (e) => {
-          draft.classIconSize = Math.max(16, Math.min(36, parseInt(e.target.value, 10) || 24));
+        body.querySelector('#th_col_icon').addEventListener('input', (e) => {
+          draft.colIconSize = Math.max(12, Math.min(48, parseInt(e.target.value, 10) || 24));
+          preview();
+        });
+        body.querySelector('#th_row_icon').addEventListener('input', (e) => {
+          draft.rowIconSize = Math.max(12, Math.min(48, parseInt(e.target.value, 10) || 24));
           preview();
         });
 

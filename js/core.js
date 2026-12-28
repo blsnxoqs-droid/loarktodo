@@ -269,7 +269,7 @@
       theme: {
         preset: 'slateDark', isLight: false,
         colors: App.clone(App.THEME_PRESETS.slateDark.colors),
-        density: 'normal', fontSize: 13, checkboxSize: 15, classIconSize: 24
+        density: 'normal', fontSize: 13, checkboxSize: 15, colIconSize: 24, rowIconSize: 24
       },
       customThemes: [],
       cycles: [
@@ -325,6 +325,10 @@
     delete s.settings.goldLimitPerChar;
     delete s.settings.enforceGoldLimit;
     s.theme = Object.assign({}, def.theme, raw?.theme || {});
+    const legacyIconSize = Number(raw?.theme?.classIconSize) || 24;
+    s.theme.colIconSize = Math.max(12, Math.min(48, parseInt(raw?.theme?.colIconSize ?? legacyIconSize, 10) || 24));
+    s.theme.rowIconSize = Math.max(12, Math.min(48, parseInt(raw?.theme?.rowIconSize ?? legacyIconSize, 10) || 24));
+    delete s.theme.classIconSize;
     const presetFallback = App.THEME_PRESETS[s.theme.preset]?.colors
       || (s.theme.isLight ? App.THEME_PRESETS.cloudLight.colors : App.THEME_PRESETS.slateDark.colors);
     s.theme.colors = normalizeThemeColors(raw?.theme?.colors, presetFallback);
@@ -419,7 +423,9 @@
       '--danger': c.danger || '#ef4444',
       '--font-size': `${App.state.theme.fontSize || 13}px`,
       '--cb-size': `${App.state.theme.checkboxSize || 15}px`,
-      '--class-icon-size': `${App.state.theme.classIconSize || 24}px`
+      '--class-icon-size': '24px',
+      '--col-icon-size': `${App.state.theme.colIconSize || 24}px`,
+      '--row-icon-size': `${App.state.theme.rowIconSize || 24}px`
     };
     Object.entries(map).forEach(([k, v]) => r.style.setProperty(k, v));
     document.body.classList.remove('density-compact', 'density-normal', 'density-comfortable');

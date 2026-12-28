@@ -14,6 +14,8 @@
   --font-size: 13px;
   --cb-size: 15px;
   --class-icon-size: 24px;
+  --col-icon-size: 24px;
+  --row-icon-size: 24px;
   --cell-py: 6px;
   --cell-px: 8px;
   --radius: 8px;
@@ -555,4 +557,18 @@ td.todo-cell.has-cell-color .counter-btn:hover { border-color: var(--cell-accent
   border: 1px solid var(--border-color); background: var(--bg-elevated);
   color: var(--text-main); font-family: inherit; font-size: 0.92em; font-weight: 700;
   line-height: 1.35; white-space: nowrap;
+}
+
+/* 열 · 행 아이콘 크기 개별 적용 */
+thead th { --class-icon-size: var(--col-icon-size); }
+tbody th.row-header { --class-icon-size: var(--row-icon-size); }
+
+/* 모바일: 상단바 고정 해제 + 표 높이 화면 맞춤 (열 제목 고정 유지) */
+@media (max-width: 768px) {
+  .topbar { position: static; }
+  .table-wrap {
+    max-height: calc(100vh - 76px);
+    max-height: calc(100dvh - 76px);
+    -webkit-overflow-scrolling: touch;
+  }
 }
