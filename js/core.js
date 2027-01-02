@@ -264,7 +264,8 @@
         showServerFilter: false,
         selectedServer: 'ALL',
         dimCompleted: false,
-        hideCompleted: false
+        hideCompleted: false,
+        syncScrollX: true
       },
       theme: {
         preset: 'slateDark', isLight: false,

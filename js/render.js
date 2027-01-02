@@ -3,6 +3,7 @@
 
   const App = window.App;
   let dragState = { kind: null, boardId: null, id: null };
+  let lastSyncedScrollLeft = 0;
 
   App.renderTimers = () => {
     const bar = document.getElementById('timer-bar');
@@ -415,6 +416,46 @@
     return Math.max(minW, Math.min(maxCap, maxW));
   }
 
+  function bindScrollSync(container) {
+    const wraps = Array.from(container.querySelectorAll('.table-wrap'));
+    wraps.forEach(wrap => {
+      wrap._lastScrollLeft = wrap.scrollLeft;
+      wrap._syncedLeft = wrap.scrollLeft;
+      wrap._syncedAt = 0;
+
+      wrap.addEventListener('scroll', () => {
+        const curLeft = wrap.scrollLeft;
+        if (!App.state.settings.syncScrollX) {
+          wrap._lastScrollLeft = curLeft;
+          return;
+        }
+        const now = performance.now();
+        if (now - wrap._syncedAt < 150 && Math.abs(curLeft - wrap._syncedLeft) <= 1.5) {
+          wrap._lastScrollLeft = curLeft;
+          return;
+        }
+        if (Math.abs(curLeft - wrap._lastScrollLeft) < 0.5) return;
+
+        wrap._lastScrollLeft = curLeft;
+        lastSyncedScrollLeft = curLeft;
+
+        wraps.forEach(other => {
+          if (other === wrap) return;
+          const maxLeft = Math.max(0, other.scrollWidth - other.clientWidth);
+          if (maxLeft <= 0) return;
+          const target = Math.min(curLeft, maxLeft);
+          if (Math.abs(other.scrollLeft - target) <= 0.5) return;
+          other._syncedLeft = target;
+          other._syncedAt = now;
+          other.scrollLeft = target;
+          const actual = other.scrollLeft;
+          other._lastScrollLeft = actual;
+          other._syncedLeft = actual;
+        });
+      }, { passive: true });
+    });
+  }
+
   function bindDragAndResize() {
     // 1. Board Card Drag
     document.querySelectorAll('.board-card').forEach(card => {
@@ -728,12 +769,17 @@
 
     container.querySelectorAll('.board-card').forEach(card => {
       const wrap = card.querySelector('.table-wrap');
+      if (!wrap) return;
       const saved = scrollMap[card.dataset.boardId];
-      if (wrap && saved) {
+      if (saved) {
         wrap.scrollLeft = saved.left;
         wrap.scrollTop = saved.top;
+      } else if (App.state.settings.syncScrollX && lastSyncedScrollLeft > 0) {
+        wrap.scrollLeft = Math.min(lastSyncedScrollLeft, Math.max(0, wrap.scrollWidth - wrap.clientWidth));
       }
     });
+
+    bindScrollSync(container);
   };
 
   App.renderAll = () => {

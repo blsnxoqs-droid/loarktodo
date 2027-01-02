@@ -871,9 +871,10 @@
         App.state.settings.dimCompleted = !App.state.settings.dimCompleted;
         App.save(); App.renderQuickBar?.(); App.renderBoards();
       }
-      else if (act === 'toggle-hide-done') {
-        App.state.settings.hideCompleted = !App.state.settings.hideCompleted;
-        App.save(); App.renderQuickBar?.(); App.renderBoards();
+      else if (act === 'toggle-sync-scroll') {
+        App.state.settings.syncScrollX = !App.state.settings.syncScrollX;
+        App.save(); App.renderQuickBar?.();
+        App.toast(`표 가로 스크롤 연동: ${App.state.settings.syncScrollX ? 'ON' : 'OFF'}`);
       }
       else if (act === 'select-server') {
         App.state.settings.selectedServer = el.dataset.server;
