@@ -288,7 +288,7 @@
       boards: [
         {
           id: 'bd_roster_1', title: '일일 · 주간 숙제', type: 'roster', orientation: 'char-col',
-          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
+          headerWidth: 0, headerHeight: 0, defaultColWidth: 0, defaultRowHeight: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
           rows: [
             { id: 'c_chaos', label: '쿠르잔 전선', color: '#22c55e', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
             { id: 'c_guard', label: '가디언 토벌', color: '#3b82f6', cellColor: '', cycleId: 'daily', height: 0, defaultCell: { type: 'rest', count: 1, restGain: 20, restCost: 40, restMax: 100 } },
@@ -302,7 +302,7 @@
         },
         {
           id: 'bd_custom_1', title: '원정대 공통 / 자유 커스텀 표', type: 'custom', orientation: 'char-col',
-          headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
+          headerWidth: 0, headerHeight: 0, defaultColWidth: 0, defaultRowHeight: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly', collapsed: false, charMeta: {},
           rows: [
             { id: 'cc_1', label: '진행', color: '', cellColor: '', cycleId: '', height: 0, defaultCell: { type: 'checkbox', count: 1 } },
             { id: 'cc_2', label: '비고', color: '', cellColor: '', cycleId: 'none', height: 0, defaultCell: { type: 'text', clearOnReset: false } }
@@ -357,7 +357,9 @@
       b.cells = b.cells || {}; b.rows = b.rows || []; b.cols = b.cols || [];
       b.charMeta = b.charMeta || {}; b.orientation = b.orientation || 'char-col';
       b.headerWidth = Number(b.headerWidth) || 0;
+      b.headerHeight = Number(b.headerHeight) || 0;
       b.defaultColWidth = Number(b.defaultColWidth) || 0;
+      b.defaultRowHeight = Number(b.defaultRowHeight) || 0;
       b.stretchCols = !!b.stretchCols;
       delete b.widthMode;
       delete b.showGoldSummary;

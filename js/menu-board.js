@@ -15,6 +15,11 @@
     else obj[key] = val;
   }
 
+  function clampSize(rawVal, min, max) {
+    const n = parseInt(rawVal, 10) || 0;
+    return n > 0 ? Math.max(min, Math.min(max, n)) : 0;
+  }
+
   function cleanupAxisCells(board, axis, itemId) {
     if (!board.cells) return;
     const prefix = `${itemId}::`;
@@ -155,7 +160,11 @@
   App.openBoardModal = (boardId = null) => {
     const isNew = !boardId;
     const board = isNew
-      ? { title: '새 숙제 표', type: 'roster', orientation: 'char-col', headerWidth: 0, defaultColWidth: 0, stretchCols: false, color: '', cellColor: '', cycleId: 'weekly' }
+      ? {
+          title: '새 숙제 표', type: 'roster', orientation: 'char-col',
+          headerWidth: 0, headerHeight: 0, defaultColWidth: 0, defaultRowHeight: 0,
+          stretchCols: false, color: '', cellColor: '', cycleId: 'weekly'
+        }
       : App.state.boards.find(b => b.id === boardId);
     if (!board) return;
 
@@ -190,14 +199,26 @@
           <select class="select" id="bm_orient">${renderOrientOptions(board.type, board.orientation || 'char-col')}</select>
         </div>
       </div>
-      <div class="field-row">
-        <div class="field">
-          <label>첫 열 가로 폭 (px, 0=자동)</label>
-          <input type="number" class="input" id="bm_header_w" min="0" max="500" value="${Number(board.headerWidth) || 0}" />
+      <div class="sub-box">
+        <div class="field-row">
+          <div class="field">
+            <label>행 제목칸 가로 폭 (px, 0=자동)</label>
+            <input type="number" class="input" id="bm_header_w" min="0" max="500" value="${Number(board.headerWidth) || 0}" />
+          </div>
+          <div class="field">
+            <label>열 제목칸 세로 높이 (px, 0=자동)</label>
+            <input type="number" class="input" id="bm_header_h" min="0" max="600" value="${Number(board.headerHeight) || 0}" />
+          </div>
         </div>
-        <div class="field">
-          <label>기본 열 가로 폭 (px, 0=자동)</label>
-          <input type="number" class="input" id="bm_col_w" min="0" max="500" value="${Number(board.defaultColWidth) || 0}" />
+        <div class="field-row">
+          <div class="field">
+            <label>기본 열 가로 폭 (px, 0=자동)</label>
+            <input type="number" class="input" id="bm_col_w" min="0" max="500" value="${Number(board.defaultColWidth) || 0}" />
+          </div>
+          <div class="field">
+            <label>기본 행 세로 높이 (px, 0=자동)</label>
+            <input type="number" class="input" id="bm_row_h" min="0" max="600" value="${Number(board.defaultRowHeight) || 0}" />
+          </div>
         </div>
       </div>
       <div class="field">
@@ -246,10 +267,10 @@
           const title = body.querySelector('#bm_title').value.trim() || '제목 없는 표';
           const type = typeEl.value;
           const orientation = orientEl.value;
-          const rawHeaderW = parseInt(body.querySelector('#bm_header_w').value, 10) || 0;
-          const headerWidth = rawHeaderW > 0 ? Math.max(60, Math.min(500, rawHeaderW)) : 0;
-          const rawColW = parseInt(body.querySelector('#bm_col_w').value, 10) || 0;
-          const defaultColWidth = rawColW > 0 ? Math.max(46, Math.min(500, rawColW)) : 0;
+          const headerWidth = clampSize(body.querySelector('#bm_header_w').value, 60, 500);
+          const headerHeight = clampSize(body.querySelector('#bm_header_h').value, 26, 600);
+          const defaultColWidth = clampSize(body.querySelector('#bm_col_w').value, 46, 500);
+          const defaultRowHeight = clampSize(body.querySelector('#bm_row_h').value, 26, 600);
           const stretchCols = body.querySelector('#bm_stretch').checked;
           const cycleId = body.querySelector('#bm_cycle').value;
           const color = body.querySelector('#bm_color_text').value.trim();
@@ -275,8 +296,9 @@
             }
 
             App.state.boards.push({
-              id: App.uid('bd'), title, type, orientation, headerWidth, defaultColWidth, stretchCols,
-              color, cellColor, cycleId, collapsed: false, charMeta: {},
+              id: App.uid('bd'), title, type, orientation,
+              headerWidth, headerHeight, defaultColWidth, defaultRowHeight,
+              stretchCols, color, cellColor, cycleId, collapsed: false, charMeta: {},
               rows: initRows, cols: initCols, cells: {}
             });
           } else {
@@ -300,7 +322,9 @@
             }
             board.title = title;
             board.headerWidth = headerWidth;
+            board.headerHeight = headerHeight;
             board.defaultColWidth = defaultColWidth;
+            board.defaultRowHeight = defaultRowHeight;
             board.stretchCols = stretchCols;
             board.cycleId = cycleId;
             board.color = color;
@@ -333,17 +357,29 @@
 
     const bodyHtml = `
       <div class="hint">
-        상단 제목줄·좌측 제목열과 본문 칸 사이를 나누는 구분선을 설정합니다.
+        제목칸의 가로·세로 크기와, 상단 제목줄·좌측 제목열과 본문 사이 구분선을 설정합니다.
+      </div>
+      <div class="sub-box">
+        <div class="field-row">
+          <div class="field">
+            <label>행 제목칸 가로 폭 (px, 0=자동)</label>
+            <input type="number" class="input" id="cn_header_w" min="0" max="500" value="${Number(board.headerWidth) || 0}" />
+          </div>
+          <div class="field">
+            <label>열 제목칸 세로 높이 (px, 0=자동)</label>
+            <input type="number" class="input" id="cn_header_h" min="0" max="600" value="${Number(board.headerHeight) || 0}" />
+          </div>
+        </div>
       </div>
       ${buildDividerFields('row', board.headerRowDividerWidth, board.headerRowDividerColor, 'cn_row_div', '상단 제목줄 아래 가로 구분선')}
       ${buildDividerFields('col', board.headerColDividerWidth, board.headerColDividerColor, 'cn_col_div', '좌측 제목열 오른쪽 세로 구분선')}
     `;
 
     App.openModal({
-      title: `제목칸 구분선 설정 (${board.title})`,
+      title: `제목칸 크기 · 구분선 설정 (${board.title})`,
       bodyHtml,
       footerHtml: `
-        <button class="btn" id="cn_reset" style="margin-right:auto;">모두 없애기</button>
+        <button class="btn" id="cn_reset" style="margin-right:auto;">구분선 모두 없애기</button>
         <button class="btn" data-action="close-modal">취소</button>
         <button class="btn btn-primary" id="cn_save">저장</button>
       `,
@@ -363,6 +399,8 @@
         footer.querySelector('#cn_save').addEventListener('click', () => {
           const rDiv = readDividerInputs(body, 'cn_row_div');
           const cDiv = readDividerInputs(body, 'cn_col_div');
+          board.headerWidth = clampSize(body.querySelector('#cn_header_w').value, 60, 500);
+          board.headerHeight = clampSize(body.querySelector('#cn_header_h').value, 26, 600);
           board.headerRowDividerWidth = rDiv.dividerWidth;
           board.headerRowDividerColor = rDiv.dividerColor;
           board.headerColDividerWidth = cDiv.dividerWidth;
@@ -469,6 +507,31 @@
     body.querySelector('#ax_q_paste_cell')?.addEventListener('click', () => { App.pasteCellToAxis?.(boardId, axis, itemId, true); App.closeModal(); });
   }
 
+  function buildAxisSizeFields(axis, board, itemOrMeta) {
+    const widthVal = axis === 'row' ? (Number(board.headerWidth) || 0) : (Number(itemOrMeta.width) || 0);
+    const heightVal = axis === 'row' ? (Number(itemOrMeta.height) || 0) : (Number(board.headerHeight) || 0);
+    const widthLabel = axis === 'row'
+      ? '행 제목칸 가로 폭 (표 공통 · px, 0=자동)'
+      : '이 열 가로 폭 (px, 0=표 기본)';
+    const heightLabel = axis === 'row'
+      ? '이 행 세로 높이 (px, 0=표 기본)'
+      : '열 제목칸 세로 높이 (표 공통 · px, 0=자동)';
+    const widthMax = axis === 'row' ? 500 : 600;
+
+    return `
+      <div class="field-row">
+        <div class="field">
+          <label>${widthLabel}</label>
+          <input type="number" class="input" id="ax_w" min="0" max="${widthMax}" value="${widthVal}" />
+        </div>
+        <div class="field">
+          <label>${heightLabel}</label>
+          <input type="number" class="input" id="ax_h" min="0" max="600" value="${heightVal}" />
+        </div>
+      </div>
+    `;
+  }
+
   function buildIconPaletteHtml(selectedVal) {
     const list = App.state.customIcons || [];
     const cur = String(selectedVal || '').trim();
@@ -490,32 +553,27 @@
     const isCharAxis = board.type === 'roster' &&
       ((axis === 'row' && board.orientation === 'char-row') || (axis === 'col' && board.orientation === 'char-col'));
     const axisKo = axis === 'row' ? '행' : '열';
-    const sizeLabel = axis === 'row' ? '행 높이 (px, 0=자동)' : '열 가로 폭 (px, 0=자동)';
 
     if (isCharAxis) {
       const ch = App.state.characters.find(c => c.id === itemId);
       if (!ch) return;
       const meta = board.charMeta[itemId] || {};
-      const curSize = axis === 'row' ? (Number(meta.height) || 0) : (Number(meta.width) || 0);
 
       App.openModal({
         title: `캐릭터 라인 설정: ${ch.name}`,
         bodyHtml: `
           ${buildAxisQuickBar(axisKo, true)}
-          <div class="field">
-            <label>캐릭터 메모</label>
-            <input class="input" id="ax_cmemo" value="${App.esc(ch.memo || '')}" placeholder="예: 고정팟 목 9시 / 1막 하드 예정" />
-          </div>
           <div class="field-row">
+            <div class="field">
+              <label>캐릭터 메모</label>
+              <input class="input" id="ax_cmemo" value="${App.esc(ch.memo || '')}" placeholder="예: 고정팟 목 9시 / 1막 하드 예정" />
+            </div>
             <div class="field">
               <label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label>
               <select class="select" id="ax_cycle">${App.buildCycleOptions(meta.cycleId || '', true)}</select>
             </div>
-            <div class="field" style="max-width:170px;">
-              <label>${sizeLabel}</label>
-              <input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" />
-            </div>
           </div>
+          ${buildAxisSizeFields(axis, board, meta)}
           ${App.buildColorField('ax_color', meta.color || '', `${axisKo} 색상 (${axis === 'row' ? '이름' : '상단선 · 이름'} + ${axisKo} 전체 셀 적용)`)}
           ${App.buildColorField('ax_cell_color', meta.cellColor || '', `셀 색상 따로 지정 (비우면 위 ${axisKo} 색상 적용)`)}
           ${buildDividerFields(axis, meta.dividerWidth, meta.dividerColor)}
@@ -528,7 +586,6 @@
           bindDividerFields(body);
           footer.querySelector('#ax_save').addEventListener('click', () => {
             ch.memo = body.querySelector('#ax_cmemo').value.trim();
-            const rawSize = parseInt(body.querySelector('#ax_size').value, 10) || 0;
             const div = readDividerInputs(body);
             const nextMeta = Object.assign({}, meta, {
               cycleId: body.querySelector('#ax_cycle').value,
@@ -537,8 +594,13 @@
               dividerWidth: div.dividerWidth,
               dividerColor: div.dividerColor
             });
-            if (axis === 'row') nextMeta.height = rawSize > 0 ? Math.max(26, Math.min(600, rawSize)) : 0;
-            else nextMeta.width = rawSize > 0 ? Math.max(46, Math.min(600, rawSize)) : 0;
+            if (axis === 'row') {
+              board.headerWidth = clampSize(body.querySelector('#ax_w').value, 60, 500);
+              nextMeta.height = clampSize(body.querySelector('#ax_h').value, 26, 600);
+            } else {
+              nextMeta.width = clampSize(body.querySelector('#ax_w').value, 46, 600);
+              board.headerHeight = clampSize(body.querySelector('#ax_h').value, 26, 600);
+            }
             board.charMeta[itemId] = nextMeta;
             App.save(); App.renderAll(); App.closeModal();
           });
@@ -554,7 +616,6 @@
     const def = item.defaultCell || { type: 'checkbox', count: 1, min: 0, max: null, resetDelta: 0, defaultVal: 0, step: 1, showSubText: false, clearSubTextOnReset: false, clearOnReset: true };
     const showDefault = (board.orientation === 'char-col') ? (axis === 'row') : (axis === 'col');
     const overrideCount = showDefault ? countAxisCellOverrides(board, axis, item.id) : 0;
-    const curSize = axis === 'row' ? (Number(item.height) || 0) : (Number(item.width) || 0);
     const curIcon = item.icon || '';
     const curIconMode = item.iconMode || 'original';
 
@@ -563,8 +624,8 @@
       <div class="field-row">
         <div class="field"><label>${axisKo} 이름</label><input class="input" id="ax_label" value="${App.esc(item.label)}" /></div>
         <div class="field"><label>리셋 주기 (상속: 셀 → 행 → 열 → 표)</label><select class="select" id="ax_cycle">${App.buildCycleOptions(item.cycleId || '', true)}</select></div>
-        <div class="field" style="max-width:155px;"><label>${sizeLabel}</label><input type="number" class="input" id="ax_size" min="0" max="600" value="${curSize}" /></div>
       </div>
+      ${buildAxisSizeFields(axis, board, item)}
 
       <div class="field">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -719,9 +780,13 @@
           item.cellColor = body.querySelector('#ax_cell_color_text').value.trim();
           item.dividerWidth = div.dividerWidth;
           item.dividerColor = div.dividerColor;
-          const rawSize = parseInt(body.querySelector('#ax_size').value, 10) || 0;
-          if (axis === 'row') item.height = rawSize > 0 ? Math.max(26, Math.min(600, rawSize)) : 0;
-          else item.width = rawSize > 0 ? Math.max(46, Math.min(600, rawSize)) : 0;
+          if (axis === 'row') {
+            board.headerWidth = clampSize(body.querySelector('#ax_w').value, 60, 500);
+            item.height = clampSize(body.querySelector('#ax_h').value, 26, 600);
+          } else {
+            item.width = clampSize(body.querySelector('#ax_w').value, 46, 600);
+            board.headerHeight = clampSize(body.querySelector('#ax_h').value, 26, 600);
+          }
 
           if (showDefault && ctype) {
             const t = ctype.value;

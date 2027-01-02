@@ -235,7 +235,10 @@
         const headerW = Number(board.headerWidth) > 0
           ? Number(board.headerWidth)
           : (board.type === 'roster' && board.orientation === 'char-row' ? 165 : 145);
+        const headerH = Number(board.headerHeight) > 0 ? Number(board.headerHeight) : 0;
+        const headerHStyle = headerH > 0 ? `height:${headerH}px;` : '';
         const boardColW = Number(board.defaultColWidth) > 0 ? Number(board.defaultColWidth) : 0;
+        const boardRowH = Number(board.defaultRowHeight) > 0 ? Number(board.defaultRowHeight) : 0;
         const colEls = [`<col style="width:${headerW}px;" />`];
         let totalW = headerW;
 
@@ -286,7 +289,8 @@
           const accentCls = row.color ? 'has-row-accent' : '';
           const accentStyle = row.color ? `--row-accent:${App.esc(row.color)};` : '';
           const rowDim = st.dimCompleted && row.isChar && doneCharIds.has(row.id) ? 'char-dimmed' : '';
-          const rowHStyle = Number(row.height) > 0 ? `height:${Number(row.height)}px;` : '';
+          const effRowH = Number(row.height) > 0 ? Number(row.height) : boardRowH;
+          const rowHStyle = effRowH > 0 ? `height:${effRowH}px;` : '';
           const rDiv = getDividerProps(row, 'row');
           const rh = row.isChar
             ? renderCharBadge(row.char, false)
@@ -312,8 +316,8 @@
             <table class="${tableCls}" style="${tableStyle}">
               <colgroup>${colEls.join('')}</colgroup>
               <thead>
-                <tr class="${hRowDiv.cls}" style="${hRowDiv.style}">
-                  <th class="corner-cell ${hColDiv.cls}" style="${hColDiv.style}" data-ctx="corner" data-board-id="${App.esc(board.id)}" title="우클릭: 제목칸 가로·세로 구분선 설정"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 첫 열 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span></th>
+                <tr class="${hRowDiv.cls}" style="${headerHStyle}${hRowDiv.style}">
+                  <th class="corner-cell ${hColDiv.cls}" style="${hColDiv.style}" data-ctx="corner" data-board-id="${App.esc(board.id)}" title="우클릭: 제목칸 크기 · 구분선 설정"><span class="col-resizer" data-resize-corner="1" data-board-id="${App.esc(board.id)}" title="드래그: 행 제목칸 가로 폭 조절 / 더블클릭: 내용 맞춤 ↔ 초기화"></span><span class="row-resizer" data-resize-header-row="1" data-board-id="${App.esc(board.id)}" title="드래그: 열 제목칸 세로 높이 조절 / 더블클릭: 자동 높이 초기화"></span></th>
                   ${ths}
                 </tr>
               </thead>
@@ -660,8 +664,8 @@
           board.headerWidth = reset ? 0 : fitW;
           App.save(); App.renderBoards();
           App.toast(reset
-            ? '첫 열 가로 폭을 기본값으로 초기화했습니다.'
-            : `첫 열을 내용에 맞췄습니다 (${fitW}px) · 다시 더블클릭 시 초기화`);
+            ? '행 제목칸 가로 폭을 기본값으로 초기화했습니다.'
+            : `행 제목칸을 내용에 맞췄습니다 (${fitW}px) · 다시 더블클릭 시 초기화`);
           return;
         }
 
@@ -719,6 +723,11 @@
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
           if (!moved) return;
+          if (handle.dataset.resizeHeaderRow) {
+            board.headerHeight = finalH;
+            App.save();
+            return;
+          }
           const rowId = handle.dataset.resizeRow;
           if (board.type === 'roster' && board.orientation === 'char-row') {
             board.charMeta[rowId] = board.charMeta[rowId] || {};
@@ -737,6 +746,12 @@
         e.preventDefault(); e.stopPropagation();
         const board = App.state.boards.find(b => b.id === handle.dataset.boardId);
         if (!board) return;
+        if (handle.dataset.resizeHeaderRow) {
+          board.headerHeight = 0;
+          App.save(); App.renderBoards();
+          App.toast('열 제목칸 세로 높이를 자동으로 초기화했습니다.');
+          return;
+        }
         const rowId = handle.dataset.resizeRow;
         if (board.type === 'roster' && board.orientation === 'char-row') {
           if (board.charMeta[rowId]) board.charMeta[rowId].height = 0;
@@ -745,7 +760,7 @@
           if (item) item.height = 0;
         }
         App.save(); App.renderBoards();
-        App.toast('행 높이를 자동으로 초기화했습니다.');
+        App.toast('행 높이를 기본값으로 초기화했습니다.');
       });
     });
   }
